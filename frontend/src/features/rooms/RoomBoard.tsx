@@ -3,7 +3,9 @@ import { ApiError } from '../../api/client'
 import type { Room } from '../../api/types'
 import { useAuth } from '../../app/AuthContext'
 import { useHotel } from '../../app/HotelContext'
-import { useCheckIn, useCheckOut, useInspectRoom, useRooms } from './api'
+import { useCheckInReservation, useCheckInWalkin, useReservations } from '../reservations/api'
+import { FolioPanel } from '../reservations/FolioPanel'
+import { useInspectRoom, useRooms } from './api'
 import {
   DISPONIBILITE_LABEL,
   OCCUPATION_BORDER,
@@ -15,16 +17,25 @@ import {
 const CAN_RECEPTION = ['RECEPTION', 'ADMIN', 'DIRECTION']
 const CAN_HOUSEKEEPING = ['GOUVERNANTE', 'ADMIN', 'DIRECTION']
 
+function todayIso() {
+  return new Date().toISOString().slice(0, 10)
+}
+
 export function RoomBoard() {
   const { user } = useAuth()
   const { currentHotelId } = useHotel()
   const { data: rooms = [], isLoading } = useRooms(currentHotelId)
+  const { data: pendingReservations = [] } = useReservations(currentHotelId, 'CONFIRMEE')
   const [selectedRoomId, setSelectedRoomId] = useState<number | null>(null)
+  const [checkInMode, setCheckInMode] = useState<'reservation' | 'walkin' | null>(null)
+  const [reservationId, setReservationId] = useState('')
+  const [walkinNom, setWalkinNom] = useState('')
+  const [walkinDepart, setWalkinDepart] = useState(todayIso())
   const [error, setError] = useState<string | null>(null)
 
-  const checkIn = useCheckIn()
-  const checkOut = useCheckOut()
   const inspect = useInspectRoom()
+  const checkInReservation = useCheckInReservation()
+  const checkInWalkin = useCheckInWalkin()
 
   const byFloor = useMemo(() => {
     const groups = new Map<string, Room[]>()
@@ -43,9 +54,16 @@ export function RoomBoard() {
     setError(null)
     try {
       await fn()
+      setCheckInMode(null)
     } catch (err) {
-      setError(err instanceof ApiError ? String(err.detail ?? err.message) : "Une erreur est survenue.")
+      setError(err instanceof ApiError ? String(err.detail ?? err.message) : 'Une erreur est survenue.')
     }
+  }
+
+  const selectRoom = (id: number) => {
+    setSelectedRoomId(id)
+    setCheckInMode(null)
+    setError(null)
   }
 
   if (isLoading) return <p className="text-slate-500">Chargement des chambres…</p>
@@ -60,7 +78,7 @@ export function RoomBoard() {
               {floorRooms.map((room) => (
                 <button
                   key={room.id}
-                  onClick={() => setSelectedRoomId(room.id)}
+                  onClick={() => selectRoom(room.id)}
                   className={`relative h-20 w-24 rounded-md border-2 text-left ${PROPRETE_BG[room.proprete]} ${OCCUPATION_BORDER[room.occupation]} ${
                     selectedRoomId === room.id ? 'ring-2 ring-offset-1 ring-indigo-500' : ''
                   }`}
@@ -86,7 +104,7 @@ export function RoomBoard() {
       </div>
 
       {selectedRoom && (
-        <aside className="w-72 shrink-0 rounded-lg border border-slate-200 bg-white p-4">
+        <aside className="w-80 shrink-0 rounded-lg border border-slate-200 bg-white p-4">
           <h3 className="mb-3 text-base font-semibold text-slate-800">
             Chambre {selectedRoom.numero}
           </h3>
@@ -112,25 +130,106 @@ export function RoomBoard() {
           {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
 
           <div className="space-y-2">
-            {canReception && selectedRoom.est_attribuable && (
-              <button
-                onClick={() => void runAction(() => checkIn.mutateAsync({ roomId: selectedRoom.id }))}
-                disabled={checkIn.isPending}
-                className="w-full rounded bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
-              >
-                Check-in
-              </button>
-            )}
             {canReception &&
-              (selectedRoom.occupation === 'OCCUPE' || selectedRoom.occupation === 'DEPART_PREVU') && (
+              selectedRoom.est_attribuable &&
+              (selectedRoom.occupation === 'VACANT' || selectedRoom.occupation === 'ARRIVEE_PREVUE') &&
+              checkInMode === null && (
+              <div className="flex gap-2">
                 <button
-                  onClick={() => void runAction(() => checkOut.mutateAsync({ roomId: selectedRoom.id }))}
-                  disabled={checkOut.isPending}
-                  className="w-full rounded bg-slate-700 px-3 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                  onClick={() => setCheckInMode('reservation')}
+                  className="flex-1 rounded bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700"
                 >
-                  Check-out
+                  Check-in réservation
                 </button>
-              )}
+                <button
+                  onClick={() => setCheckInMode('walkin')}
+                  className="flex-1 rounded bg-slate-700 px-3 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                  Walk-in
+                </button>
+              </div>
+            )}
+
+            {checkInMode === 'reservation' && (
+              <div className="space-y-2 rounded border border-slate-200 p-3">
+                <select
+                  className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
+                  value={reservationId}
+                  onChange={(e) => setReservationId(e.target.value)}
+                >
+                  <option value="">— Choisir une réservation —</option>
+                  {pendingReservations.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.client_nom} · {r.date_arrivee} → {r.date_depart}
+                    </option>
+                  ))}
+                </select>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() =>
+                      void runAction(() =>
+                        checkInReservation.mutateAsync({
+                          reservationId: Number(reservationId),
+                          room: selectedRoom.id,
+                        }),
+                      )
+                    }
+                    disabled={!reservationId || checkInReservation.isPending}
+                    className="flex-1 rounded bg-indigo-600 px-3 py-1.5 text-sm text-white disabled:opacity-50"
+                  >
+                    Confirmer
+                  </button>
+                  <button
+                    onClick={() => setCheckInMode(null)}
+                    className="rounded bg-slate-100 px-3 py-1.5 text-sm text-slate-600"
+                  >
+                    Annuler
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {checkInMode === 'walkin' && (
+              <div className="space-y-2 rounded border border-slate-200 p-3">
+                <input
+                  placeholder="Nom du client"
+                  className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
+                  value={walkinNom}
+                  onChange={(e) => setWalkinNom(e.target.value)}
+                />
+                <label className="block text-xs text-slate-500">Départ prévu</label>
+                <input
+                  type="date"
+                  className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
+                  value={walkinDepart}
+                  onChange={(e) => setWalkinDepart(e.target.value)}
+                />
+                <div className="flex gap-2">
+                  <button
+                    onClick={() =>
+                      void runAction(() =>
+                        checkInWalkin.mutateAsync({
+                          room: selectedRoom.id,
+                          client_nom: walkinNom,
+                          date_depart_prevue: walkinDepart,
+                        }),
+                      )
+                    }
+                    disabled={!walkinNom || checkInWalkin.isPending}
+                    className="flex-1 rounded bg-slate-700 px-3 py-1.5 text-sm text-white disabled:opacity-50"
+                  >
+                    Confirmer
+                  </button>
+                  <button
+                    onClick={() => setCheckInMode(null)}
+                    className="rounded bg-slate-100 px-3 py-1.5 text-sm text-slate-600"
+                  >
+                    Annuler
+                  </button>
+                </div>
+              </div>
+            )}
+
             {canHousekeeping && selectedRoom.proprete === 'PROPRE' && (
               <div className="flex gap-2">
                 <button
@@ -158,6 +257,11 @@ export function RoomBoard() {
               </div>
             )}
           </div>
+
+          {canReception &&
+            (selectedRoom.occupation === 'OCCUPE' || selectedRoom.occupation === 'DEPART_PREVU') && (
+              <FolioPanel roomId={selectedRoom.id} />
+            )}
         </aside>
       )}
     </div>

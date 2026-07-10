@@ -6,7 +6,10 @@ from .models import Room, RoomStateLog, RoomType
 class RoomTypeSerializer(serializers.ModelSerializer):
     class Meta:
         model = RoomType
-        fields = ['id', 'hotel', 'code', 'nom', 'capacite_adulte', 'capacite_enfant', 'description']
+        fields = [
+            'id', 'hotel', 'code', 'nom', 'capacite_adulte', 'capacite_enfant', 'description',
+            'prix_nuit',
+        ]
 
 
 class RoomSerializer(serializers.ModelSerializer):

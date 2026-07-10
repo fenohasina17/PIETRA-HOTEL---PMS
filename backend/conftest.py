@@ -13,7 +13,7 @@ def hotel(db):
 
 @pytest.fixture
 def room_type(hotel):
-    return RoomType.objects.create(hotel=hotel, code='STD', nom='Standard')
+    return RoomType.objects.create(hotel=hotel, code='STD', nom='Standard', prix_nuit=100000)
 
 
 @pytest.fixture

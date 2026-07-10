@@ -1,11 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiGetList, apiPost } from '../../api/client'
-import type { Room } from '../../api/types'
+import type { Room, RoomType } from '../../api/types'
 
 export function useRooms(hotelId: number | null) {
   return useQuery({
     queryKey: ['rooms', hotelId],
     queryFn: () => apiGetList<Room>(`/rooms/rooms/?hotel=${hotelId}`),
+    enabled: hotelId !== null,
+  })
+}
+
+export function useRoomTypes(hotelId: number | null) {
+  return useQuery({
+    queryKey: ['room-types', hotelId],
+    queryFn: () => apiGetList<RoomType>(`/rooms/room-types/?hotel=${hotelId}`),
     enabled: hotelId !== null,
   })
 }

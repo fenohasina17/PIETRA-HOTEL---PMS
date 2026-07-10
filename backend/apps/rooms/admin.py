@@ -5,7 +5,7 @@ from .models import Room, RoomStateLog, RoomType
 
 @admin.register(RoomType)
 class RoomTypeAdmin(admin.ModelAdmin):
-    list_display = ('nom', 'hotel', 'code', 'capacite_adulte', 'capacite_enfant')
+    list_display = ('nom', 'hotel', 'code', 'capacite_adulte', 'capacite_enfant', 'prix_nuit')
     list_filter = ('hotel',)
     search_fields = ('nom', 'code')
 

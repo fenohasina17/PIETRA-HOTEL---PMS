@@ -1,0 +1,166 @@
+from django.utils.dateparse import parse_date
+from rest_framework import status, viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
+
+from apps.core.viewsets import HotelFilterMixin, HotelScopedViewSet
+from apps.rooms.models import Room
+from apps.rooms.services import RoomTransitionError
+
+from . import services
+from .models import Folio, Reservation, Sejour
+from .serializers import FolioSerializer, ReservationSerializer, SejourSerializer
+from .services import ReservationError
+
+
+class ReservationViewSet(HotelFilterMixin, HotelScopedViewSet):
+    queryset = Reservation.objects.select_related('hotel', 'room_type', 'room').all()
+    serializer_class = ReservationSerializer
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        statut = self.request.query_params.get('statut')
+        if statut:
+            qs = qs.filter(statut=statut)
+        return qs
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            reservation = services.create_reservation(
+                hotel=data['hotel'],
+                room_type=data['room_type'],
+                date_arrivee=data['date_arrivee'],
+                date_depart=data['date_depart'],
+                client_nom=data['client_nom'],
+                nb_adultes=data.get('nb_adultes', 1),
+                nb_enfants=data.get('nb_enfants', 0),
+                room=data.get('room'),
+                client_telephone=data.get('client_telephone', ''),
+                client_email=data.get('client_email', ''),
+                source=data.get('source') or Reservation.Source.DIRECT,
+                notes=data.get('notes', ''),
+            )
+        except ReservationError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        output = self.get_serializer(reservation)
+        headers = self.get_success_headers(output.data)
+        return Response(output.data, status=status.HTTP_201_CREATED, headers=headers)
+
+    @action(detail=True, methods=['post'])
+    def cancel(self, request, pk=None):
+        reservation = self.get_object()
+        try:
+            services.cancel_reservation(reservation, request.user)
+        except ReservationError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(self.get_serializer(reservation).data)
+
+    @action(detail=True, methods=['post'], url_path='check-in')
+    def check_in(self, request, pk=None):
+        reservation = self.get_object()
+        room = Room.objects.filter(pk=request.data.get('room')).first()
+        if room is None:
+            return Response({'detail': 'Chambre introuvable.'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            sejour = services.check_in_reservation(reservation, room, request.user)
+        except (ReservationError, RoomTransitionError) as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(SejourSerializer(sejour).data, status=status.HTTP_201_CREATED)
+
+
+class SejourViewSet(HotelFilterMixin, HotelScopedViewSet):
+    queryset = Sejour.objects.select_related('hotel', 'room', 'reservation').all()
+    serializer_class = SejourSerializer
+    http_method_names = ['get', 'post', 'head', 'options']
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        statut = self.request.query_params.get('statut')
+        if statut:
+            qs = qs.filter(statut=statut)
+        return qs
+
+    @action(detail=False, methods=['post'], url_path='walk-in')
+    def walk_in(self, request):
+        room = Room.objects.filter(pk=request.data.get('room')).first()
+        if room is None:
+            return Response({'detail': 'Chambre introuvable.'}, status=status.HTTP_400_BAD_REQUEST)
+        date_depart_prevue = parse_date(request.data.get('date_depart_prevue') or '')
+        if date_depart_prevue is None:
+            return Response(
+                {'detail': 'date_depart_prevue (YYYY-MM-DD) est requis.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            sejour = services.check_in_walkin(
+                hotel=room.hotel,
+                room=room,
+                client_nom=request.data.get('client_nom', ''),
+                date_depart_prevue=date_depart_prevue,
+                user=request.user,
+                nb_adultes=request.data.get('nb_adultes', 1),
+                nb_enfants=request.data.get('nb_enfants', 0),
+            )
+        except (ReservationError, RoomTransitionError) as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(self.get_serializer(sejour).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['post'], url_path='check-out')
+    def check_out(self, request, pk=None):
+        sejour = self.get_object()
+        try:
+            services.check_out_sejour(sejour, request.user)
+        except (ReservationError, RoomTransitionError) as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(self.get_serializer(sejour).data)
+
+
+class FolioViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = (
+        Folio.objects.select_related('hotel', 'sejour').prefetch_related('lignes', 'paiements').all()
+    )
+    serializer_class = FolioSerializer
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        user = self.request.user
+        if user.hotel_id:
+            qs = qs.filter(hotel_id=user.hotel_id)
+        sejour_id = self.request.query_params.get('sejour')
+        if sejour_id:
+            qs = qs.filter(sejour_id=sejour_id)
+        return qs
+
+    @action(detail=True, methods=['post'], url_path='add-line')
+    def add_line(self, request, pk=None):
+        folio = self.get_object()
+        try:
+            services.add_folio_line(
+                folio,
+                type=request.data.get('type', 'DIVERS'),
+                libelle=request.data.get('libelle', ''),
+                montant_unitaire=request.data.get('montant_unitaire'),
+                quantite=request.data.get('quantite', 1),
+                user=request.user,
+            )
+        except ReservationError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(self.get_serializer(folio).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['post'], url_path='add-payment')
+    def add_payment(self, request, pk=None):
+        folio = self.get_object()
+        try:
+            services.add_payment(
+                folio,
+                montant=request.data.get('montant'),
+                mode_paiement=request.data.get('mode_paiement'),
+                user=request.user,
+                notes=request.data.get('notes', ''),
+            )
+        except ReservationError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(self.get_serializer(folio).data, status=status.HTTP_201_CREATED)

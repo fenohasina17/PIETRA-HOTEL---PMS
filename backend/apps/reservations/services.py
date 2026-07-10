@@ -1,0 +1,157 @@
+from django.db import transaction
+from django.utils import timezone
+
+from apps.rooms import services as room_services
+
+from .models import Folio, LigneFolio, Paiement, Reservation, Sejour
+
+
+class ReservationError(Exception):
+    """Raised when a requested reservation/séjour/folio transition violates a business rule."""
+
+
+def create_reservation(
+    *, hotel, room_type, date_arrivee, date_depart, client_nom, nb_adultes=1, nb_enfants=0,
+    room=None, client_telephone='', client_email='', source=Reservation.Source.DIRECT, notes='',
+):
+    if date_depart <= date_arrivee:
+        raise ReservationError('La date de départ doit être postérieure à la date d\'arrivée.')
+
+    return Reservation.objects.create(
+        hotel=hotel,
+        room_type=room_type,
+        room=room,
+        date_arrivee=date_arrivee,
+        date_depart=date_depart,
+        nb_adultes=nb_adultes,
+        nb_enfants=nb_enfants,
+        client_nom=client_nom,
+        client_telephone=client_telephone,
+        client_email=client_email,
+        source=source,
+        prix_nuit_applique=room_type.prix_nuit,
+        notes=notes,
+    )
+
+
+@transaction.atomic
+def cancel_reservation(reservation, user):
+    if reservation.statut in (Reservation.Statut.ARRIVEE, Reservation.Statut.ANNULEE):
+        raise ReservationError(
+            f'Impossible d\'annuler une réservation au statut {reservation.get_statut_display()}.'
+        )
+    reservation.statut = Reservation.Statut.ANNULEE
+    reservation.save(update_fields=['statut'])
+    return reservation
+
+
+def _start_stay(
+    *, hotel, room, user, client_nom, nb_adultes, nb_enfants, date_depart_prevue,
+    reservation=None, prix_nuit_applique=None,
+):
+    room_services.check_in(room, user)
+
+    sejour = Sejour.objects.create(
+        hotel=hotel,
+        reservation=reservation,
+        room=room,
+        date_depart_prevue=date_depart_prevue,
+        nb_adultes=nb_adultes,
+        nb_enfants=nb_enfants,
+        client_nom=client_nom,
+    )
+    folio = Folio.objects.create(sejour=sejour, hotel=hotel)
+
+    nb_nuits = max((date_depart_prevue - timezone.localdate()).days, 1)
+    if prix_nuit_applique:
+        add_folio_line(
+            folio,
+            type=LigneFolio.Type.HEBERGEMENT,
+            libelle=f'Hébergement ({nb_nuits} nuit(s))',
+            montant_unitaire=prix_nuit_applique,
+            quantite=nb_nuits,
+            user=user,
+        )
+    return sejour
+
+
+@transaction.atomic
+def check_in_reservation(reservation, room, user):
+    if reservation.statut not in (Reservation.Statut.CONFIRMEE, Reservation.Statut.EN_ATTENTE):
+        raise ReservationError(
+            f'Cette réservation est au statut {reservation.get_statut_display()}, check-in impossible.'
+        )
+    if room.hotel_id != reservation.hotel_id:
+        raise ReservationError("La chambre choisie n'appartient pas à l'hôtel de la réservation.")
+
+    sejour = _start_stay(
+        hotel=reservation.hotel,
+        room=room,
+        user=user,
+        client_nom=reservation.client_nom,
+        nb_adultes=reservation.nb_adultes,
+        nb_enfants=reservation.nb_enfants,
+        date_depart_prevue=reservation.date_depart,
+        reservation=reservation,
+        prix_nuit_applique=reservation.prix_nuit_applique,
+    )
+    reservation.statut = Reservation.Statut.ARRIVEE
+    reservation.room = room
+    reservation.save(update_fields=['statut', 'room'])
+    return sejour
+
+
+@transaction.atomic
+def check_in_walkin(
+    *, hotel, room, client_nom, date_depart_prevue, user, nb_adultes=1, nb_enfants=0,
+):
+    return _start_stay(
+        hotel=hotel,
+        room=room,
+        user=user,
+        client_nom=client_nom,
+        nb_adultes=nb_adultes,
+        nb_enfants=nb_enfants,
+        date_depart_prevue=date_depart_prevue,
+        reservation=None,
+        prix_nuit_applique=room.room_type.prix_nuit,
+    )
+
+
+@transaction.atomic
+def check_out_sejour(sejour, user):
+    if sejour.statut != Sejour.Statut.EN_COURS:
+        raise ReservationError('Ce séjour est déjà terminé.')
+
+    room_services.check_out(sejour.room, user)
+
+    sejour.statut = Sejour.Statut.TERMINE
+    sejour.date_depart_reelle = timezone.now()
+    sejour.save(update_fields=['statut', 'date_depart_reelle'])
+
+    folio = sejour.folio
+    folio.statut = Folio.Statut.CLOTURE
+    folio.cloture_at = timezone.now()
+    folio.save(update_fields=['statut', 'cloture_at'])
+    return sejour
+
+
+def add_folio_line(folio, *, type, libelle, montant_unitaire, quantite=1, user=None):
+    if folio.statut != Folio.Statut.OUVERT:
+        raise ReservationError('Ce folio est clôturé, impossible d\'ajouter une ligne.')
+    return LigneFolio.objects.create(
+        folio=folio,
+        type=type,
+        libelle=libelle,
+        montant_unitaire=montant_unitaire,
+        quantite=quantite,
+        cree_par=user,
+    )
+
+
+def add_payment(folio, *, montant, mode_paiement, user=None, notes=''):
+    if folio.statut != Folio.Statut.OUVERT:
+        raise ReservationError('Ce folio est clôturé, impossible d\'ajouter un paiement.')
+    return Paiement.objects.create(
+        folio=folio, montant=montant, mode_paiement=mode_paiement, cree_par=user, notes=notes,
+    )

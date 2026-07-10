@@ -13,7 +13,11 @@ HOTELS = [
         'ville': 'Antananarivo',
         'categorie_etoiles': 3,
         'features': [HotelFeature.Module.RESTAURANT, HotelFeature.Module.SALLE_SPORT],
-        'room_types': [('STD', 'Standard', 2, 0), ('SUP', 'Supérieure', 2, 1), ('STE', 'Suite', 2, 2)],
+        'room_types': [
+            ('STD', 'Standard', 2, 0, 80000),
+            ('SUP', 'Supérieure', 2, 1, 110000),
+            ('STE', 'Suite', 2, 2, 160000),
+        ],
     },
     {
         'code': Hotel.Code.AMBALAKOSOA,
@@ -26,7 +30,9 @@ HOTELS = [
             HotelFeature.Module.HAMMAM, HotelFeature.Module.MASSAGE,
         ],
         'room_types': [
-            ('STD', 'Standard', 2, 0), ('BGL', 'Bungalow', 2, 2), ('STE', 'Suite', 2, 2),
+            ('STD', 'Standard', 2, 0, 90000),
+            ('BGL', 'Bungalow', 2, 2, 140000),
+            ('STE', 'Suite', 2, 2, 190000),
         ],
     },
     {
@@ -35,7 +41,10 @@ HOTELS = [
         'ville': 'Majunga',
         'categorie_etoiles': None,
         'features': [HotelFeature.Module.RESTAURANT],
-        'room_types': [('STD', 'Standard', 2, 0), ('SUP', 'Supérieure', 2, 1)],
+        'room_types': [
+            ('STD', 'Standard', 2, 0, 50000),
+            ('SUP', 'Supérieure', 2, 1, 70000),
+        ],
     },
 ]
 
@@ -65,10 +74,13 @@ class Command(BaseCommand):
                 HotelFeature.objects.get_or_create(hotel=hotel, module=module)
 
             room_types = {}
-            for code, nom, cap_adulte, cap_enfant in spec['room_types']:
+            for code, nom, cap_adulte, cap_enfant, prix_nuit in spec['room_types']:
                 room_type, _ = RoomType.objects.get_or_create(
                     hotel=hotel, code=code,
-                    defaults={'nom': nom, 'capacite_adulte': cap_adulte, 'capacite_enfant': cap_enfant},
+                    defaults={
+                        'nom': nom, 'capacite_adulte': cap_adulte, 'capacite_enfant': cap_enfant,
+                        'prix_nuit': prix_nuit,
+                    },
                 )
                 room_types[code] = room_type
 

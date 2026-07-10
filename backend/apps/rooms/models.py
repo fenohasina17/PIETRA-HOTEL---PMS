@@ -12,6 +12,7 @@ class RoomType(models.Model):
     capacite_adulte = models.PositiveSmallIntegerField(default=2)
     capacite_enfant = models.PositiveSmallIntegerField(default=0)
     description = models.TextField(blank=True)
+    prix_nuit = models.DecimalField(max_digits=10, decimal_places=2, default=0)
 
     objects = HotelScopedQuerySet.as_manager()
 

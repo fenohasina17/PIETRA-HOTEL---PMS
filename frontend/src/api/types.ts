@@ -49,6 +49,7 @@ export interface RoomType {
   capacite_adulte: number
   capacite_enfant: number
   description: string
+  prix_nuit: string
 }
 
 export type Occupation = 'VACANT' | 'OCCUPE' | 'ARRIVEE_PREVUE' | 'DEPART_PREVU'
@@ -111,4 +112,83 @@ export interface MaintenanceTicket {
   description: string
   cree_at: string
   resolu_at: string | null
+}
+
+export type ReservationStatut = 'EN_ATTENTE' | 'CONFIRMEE' | 'ARRIVEE' | 'ANNULEE' | 'NO_SHOW'
+export type ReservationSource = 'DIRECT' | 'TELEPHONE' | 'EN_LIGNE' | 'AGENCE'
+
+export interface Reservation {
+  id: number
+  hotel: number
+  room_type: number
+  room: number | null
+  date_arrivee: string
+  date_depart: string
+  nb_adultes: number
+  nb_enfants: number
+  statut: ReservationStatut
+  client_nom: string
+  client_telephone: string
+  client_email: string
+  source: ReservationSource
+  prix_nuit_applique: string
+  notes: string
+  nb_nuits: number
+  created_at: string
+}
+
+export type SejourStatut = 'EN_COURS' | 'TERMINE'
+
+export interface Sejour {
+  id: number
+  hotel: number
+  reservation: number | null
+  room: number
+  date_arrivee_reelle: string
+  date_depart_prevue: string
+  date_depart_reelle: string | null
+  nb_adultes: number
+  nb_enfants: number
+  client_nom: string
+  statut: SejourStatut
+  notes: string
+}
+
+export type LigneFolioType = 'HEBERGEMENT' | 'DIVERS'
+export type ModePaiement = 'ESPECES' | 'CARTE' | 'MOBILE_MONEY' | 'VIREMENT' | 'AUTRE'
+
+export interface LigneFolio {
+  id: number
+  folio: number
+  type: LigneFolioType
+  libelle: string
+  quantite: number
+  montant_unitaire: string
+  date: string
+  cree_par: number | null
+  montant_total: string
+}
+
+export interface Paiement {
+  id: number
+  folio: number
+  montant: string
+  mode_paiement: ModePaiement
+  cree_par: number | null
+  date: string
+  notes: string
+}
+
+export interface Folio {
+  id: number
+  sejour: number
+  hotel: number
+  statut: 'OUVERT' | 'CLOTURE'
+  ouvert_at: string
+  cloture_at: string | null
+  lignes: LigneFolio[]
+  paiements: Paiement[]
+  total_lignes: string
+  total_paiements: string
+  solde: string
 }

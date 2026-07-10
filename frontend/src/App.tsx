@@ -6,6 +6,7 @@ import { ProtectedRoute } from './app/ProtectedRoute'
 import { LoginPage } from './features/auth/LoginPage'
 import { HousekeepingList } from './features/housekeeping/HousekeepingList'
 import { MaintenanceList } from './features/maintenance/MaintenanceList'
+import { ReservationsPage } from './features/reservations/ReservationsPage'
 import { RoomBoard } from './features/rooms/RoomBoard'
 
 function App() {
@@ -19,6 +20,7 @@ function App() {
               <Route element={<AppLayout />}>
                 <Route index element={<Navigate to="/rooms" replace />} />
                 <Route path="/rooms" element={<RoomBoard />} />
+                <Route path="/reservations" element={<ReservationsPage />} />
                 <Route path="/housekeeping" element={<HousekeepingList />} />
                 <Route path="/maintenance" element={<MaintenanceList />} />
               </Route>

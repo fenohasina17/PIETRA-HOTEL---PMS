@@ -4,6 +4,7 @@ import { useHotel } from './HotelContext'
 
 const NAV_ITEMS = [
   { to: '/rooms', label: 'Chambres' },
+  { to: '/reservations', label: 'Réservations' },
   { to: '/housekeeping', label: 'Ménage' },
   { to: '/maintenance', label: 'Maintenance' },
 ]
