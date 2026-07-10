@@ -209,3 +209,30 @@ export interface SessionCaisse {
   total_encaisse: string
   ecart: string | null
 }
+
+export type ArticleCategorie = 'BOUTIQUE' | 'PIECE_MAINTENANCE' | 'AUTRE'
+
+export interface Article {
+  id: number
+  hotel: number
+  code: string
+  nom: string
+  categorie: ArticleCategorie
+  prix_vente: string
+  unite: string
+  seuil_alerte: number | null
+  stock_actuel: string
+}
+
+export type MouvementStockType = 'ENTREE' | 'VENTE' | 'AJUSTEMENT'
+
+export interface MouvementStock {
+  id: number
+  article: number
+  type: MouvementStockType
+  quantite: string
+  date: string
+  cree_par: number | null
+  notes: string
+  ligne_folio: number | null
+}

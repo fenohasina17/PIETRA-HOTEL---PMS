@@ -1,14 +1,19 @@
 import { useState } from 'react'
 import { ApiError } from '../../api/client'
+import { useHotel } from '../../app/HotelContext'
+import { useArticles, useSellArticle } from '../boutique/api'
 import { useAddFolioLine, useAddPayment, useCheckOutSejour, useFolioBySejour, useSejourByRoom } from './api'
 
 const MODES_PAIEMENT = ['ESPECES', 'CARTE', 'MOBILE_MONEY', 'VIREMENT', 'AUTRE']
 
 export function FolioPanel({ roomId }: { roomId: number }) {
+  const { currentHotelId } = useHotel()
   const { data: sejour } = useSejourByRoom(roomId)
   const { data: folio } = useFolioBySejour(sejour?.id ?? null)
+  const { data: articles = [] } = useArticles(currentHotelId, 'BOUTIQUE')
   const addLine = useAddFolioLine()
   const addPayment = useAddPayment()
+  const sellArticle = useSellArticle()
   const checkOut = useCheckOutSejour()
   const [error, setError] = useState<string | null>(null)
 
@@ -16,6 +21,8 @@ export function FolioPanel({ roomId }: { roomId: number }) {
   const [montantLigne, setMontantLigne] = useState('')
   const [montantPaiement, setMontantPaiement] = useState('')
   const [modePaiement, setModePaiement] = useState(MODES_PAIEMENT[0])
+  const [articleId, setArticleId] = useState('')
+  const [quantiteArticle, setQuantiteArticle] = useState('1')
 
   if (!sejour || !folio) return null
 
@@ -56,6 +63,46 @@ export function FolioPanel({ roomId }: { roomId: number }) {
 
       {folio.statut === 'OUVERT' && (
         <div className="space-y-3">
+          {articles.length > 0 && (
+            <div className="flex gap-2">
+              <select
+                className="w-1/2 rounded border border-slate-300 px-2 py-1 text-xs"
+                value={articleId}
+                onChange={(e) => setArticleId(e.target.value)}
+              >
+                <option value="">— Article boutique —</option>
+                {articles.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.nom} ({a.prix_vente})
+                  </option>
+                ))}
+              </select>
+              <input
+                placeholder="Qté"
+                className="w-1/4 rounded border border-slate-300 px-2 py-1 text-xs"
+                value={quantiteArticle}
+                onChange={(e) => setQuantiteArticle(e.target.value)}
+              />
+              <button
+                onClick={() =>
+                  void runAction(async () => {
+                    await sellArticle.mutateAsync({
+                      articleId: Number(articleId),
+                      quantite: quantiteArticle,
+                      folio: folio.id,
+                    })
+                    setArticleId('')
+                    setQuantiteArticle('1')
+                  })
+                }
+                disabled={sellArticle.isPending || !articleId || !quantiteArticle}
+                className="rounded bg-indigo-600 px-2 py-1 text-xs text-white disabled:opacity-50"
+              >
+                Vendre
+              </button>
+            </div>
+          )}
+
           <div className="flex gap-2">
             <input
               placeholder="Libellé (ex: Minibar)"

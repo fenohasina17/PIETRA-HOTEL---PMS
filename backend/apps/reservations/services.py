@@ -1,8 +1,7 @@
-from decimal import Decimal, InvalidOperation
-
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.utils import to_decimal
 from apps.rooms import services as room_services
 
 from .models import Folio, LigneFolio, Paiement, Reservation, Sejour, SessionCaisse
@@ -13,15 +12,9 @@ class ReservationError(Exception):
 
 
 def _to_decimal(value, field_name):
-    """Coerce an amount coming from the API (raw str/int/float in request.data) to Decimal.
-
-    Model field assignment doesn't auto-cast to Decimal, so leaving a str/float here would
-    corrupt in-memory arithmetic (e.g. LigneFolio.montant_total, SessionCaisse.ecart) even
-    though it looks fine once reloaded from the DB.
-    """
     try:
-        return Decimal(str(value))
-    except (InvalidOperation, TypeError):
+        return to_decimal(value)
+    except ValueError:
         raise ReservationError(f'Montant invalide pour {field_name} : {value!r}.')
 
 
