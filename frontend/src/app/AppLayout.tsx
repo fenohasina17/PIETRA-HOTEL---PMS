@@ -7,6 +7,7 @@ const NAV_ITEMS = [
   { to: '/reservations', label: 'Réservations' },
   { to: '/caisse', label: 'Caisse' },
   { to: '/boutique', label: 'Boutique' },
+  { to: '/activites', label: 'Activités' },
   { to: '/housekeeping', label: 'Ménage' },
   { to: '/maintenance', label: 'Maintenance' },
 ]

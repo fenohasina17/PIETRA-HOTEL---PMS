@@ -150,9 +150,10 @@ class LigneFolio(models.Model):
     class Type(models.TextChoices):
         HEBERGEMENT = 'HEBERGEMENT', 'Hébergement'
         BOUTIQUE = 'BOUTIQUE', 'Boutique'
+        ACTIVITE = 'ACTIVITE', 'Activité (piscine, spa, salle de sport...)'
         DIVERS = 'DIVERS', 'Divers'
-        # D'autres types (RESTAURANT, SPA...) viendront avec ces modules, sans changer ce
-        # modèle : c'est le point d'ancrage générique de la facturation.
+        # D'autres types (RESTAURANT...) viendront avec ce module, sans changer ce modèle :
+        # c'est le point d'ancrage générique de la facturation.
 
     folio = models.ForeignKey(Folio, on_delete=models.CASCADE, related_name='lignes')
     type = models.CharField(max_length=20, choices=Type.choices, default=Type.DIVERS)

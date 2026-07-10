@@ -236,3 +236,38 @@ export interface MouvementStock {
   notes: string
   ligne_folio: number | null
 }
+
+export type ActiviteType = 'PISCINE' | 'SALLE_SPORT' | 'SPA' | 'HAMMAM' | 'MASSAGE'
+
+export interface Ressource {
+  id: number
+  hotel: number
+  nom: string
+  type: ActiviteType
+  capacite: number
+}
+
+export interface Prestation {
+  id: number
+  hotel: number
+  type: ActiviteType
+  nom: string
+  prix: string
+  duree_minutes: number | null
+  necessite_creneau: boolean
+}
+
+export type CreneauStatut = 'CONFIRME' | 'ANNULE'
+
+export interface CreneauReservation {
+  id: number
+  hotel: number
+  prestation: number
+  ressource: number
+  folio: number
+  debut: string
+  fin: string
+  statut: CreneauStatut
+  ligne_folio: number | null
+  notes: string
+}

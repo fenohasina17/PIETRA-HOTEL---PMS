@@ -29,6 +29,7 @@ INSTALLED_APPS = [
     'apps.maintenance',
     'apps.reservations',
     'apps.boutique',
+    'apps.activites',
 ]
 
 MIDDLEWARE = [

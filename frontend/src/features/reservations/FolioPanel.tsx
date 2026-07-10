@@ -1,19 +1,30 @@
 import { useState } from 'react'
 import { ApiError } from '../../api/client'
 import { useHotel } from '../../app/HotelContext'
+import { usePrestations, useRessources, useReserverCreneau, useVendrePrestation } from '../activites/api'
 import { useArticles, useSellArticle } from '../boutique/api'
 import { useAddFolioLine, useAddPayment, useCheckOutSejour, useFolioBySejour, useSejourByRoom } from './api'
 
 const MODES_PAIEMENT = ['ESPECES', 'CARTE', 'MOBILE_MONEY', 'VIREMENT', 'AUTRE']
+
+function defaultDebut() {
+  const dans1h = new Date(Date.now() + 60 * 60 * 1000)
+  dans1h.setSeconds(0, 0)
+  return dans1h.toISOString().slice(0, 16)
+}
 
 export function FolioPanel({ roomId }: { roomId: number }) {
   const { currentHotelId } = useHotel()
   const { data: sejour } = useSejourByRoom(roomId)
   const { data: folio } = useFolioBySejour(sejour?.id ?? null)
   const { data: articles = [] } = useArticles(currentHotelId, 'BOUTIQUE')
+  const { data: prestations = [] } = usePrestations(currentHotelId)
+  const { data: ressources = [] } = useRessources(currentHotelId)
   const addLine = useAddFolioLine()
   const addPayment = useAddPayment()
   const sellArticle = useSellArticle()
+  const vendrePrestation = useVendrePrestation()
+  const reserverCreneau = useReserverCreneau()
   const checkOut = useCheckOutSejour()
   const [error, setError] = useState<string | null>(null)
 
@@ -23,8 +34,17 @@ export function FolioPanel({ roomId }: { roomId: number }) {
   const [modePaiement, setModePaiement] = useState(MODES_PAIEMENT[0])
   const [articleId, setArticleId] = useState('')
   const [quantiteArticle, setQuantiteArticle] = useState('1')
+  const [prestationId, setPrestationId] = useState('')
+  const [quantitePrestation, setQuantitePrestation] = useState('1')
+  const [ressourceId, setRessourceId] = useState('')
+  const [debutCreneau, setDebutCreneau] = useState(defaultDebut)
 
   if (!sejour || !folio) return null
+
+  const selectedPrestation = prestations.find((p) => String(p.id) === prestationId) ?? null
+  const ressourcesCompatibles = selectedPrestation
+    ? ressources.filter((r) => r.type === selectedPrestation.type)
+    : []
 
   const runAction = async (fn: () => Promise<unknown>) => {
     setError(null)
@@ -100,6 +120,95 @@ export function FolioPanel({ roomId }: { roomId: number }) {
               >
                 Vendre
               </button>
+            </div>
+          )}
+
+          {prestations.length > 0 && (
+            <div className="space-y-2 rounded border border-slate-200 p-2">
+              <select
+                className="w-full rounded border border-slate-300 px-2 py-1 text-xs"
+                value={prestationId}
+                onChange={(e) => {
+                  setPrestationId(e.target.value)
+                  setRessourceId('')
+                }}
+              >
+                <option value="">— Activité (piscine, spa, massage...) —</option>
+                {prestations.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nom} ({p.prix})
+                  </option>
+                ))}
+              </select>
+
+              {selectedPrestation && !selectedPrestation.necessite_creneau && (
+                <div className="flex gap-2">
+                  <input
+                    placeholder="Qté"
+                    className="w-1/4 rounded border border-slate-300 px-2 py-1 text-xs"
+                    value={quantitePrestation}
+                    onChange={(e) => setQuantitePrestation(e.target.value)}
+                  />
+                  <button
+                    onClick={() =>
+                      void runAction(async () => {
+                        await vendrePrestation.mutateAsync({
+                          prestationId: selectedPrestation.id,
+                          quantite: quantitePrestation,
+                          folio: folio.id,
+                        })
+                        setPrestationId('')
+                        setQuantitePrestation('1')
+                      })
+                    }
+                    disabled={vendrePrestation.isPending || !quantitePrestation}
+                    className="flex-1 rounded bg-indigo-600 px-2 py-1 text-xs text-white disabled:opacity-50"
+                  >
+                    Vendre
+                  </button>
+                </div>
+              )}
+
+              {selectedPrestation && selectedPrestation.necessite_creneau && (
+                <div className="space-y-2">
+                  <select
+                    className="w-full rounded border border-slate-300 px-2 py-1 text-xs"
+                    value={ressourceId}
+                    onChange={(e) => setRessourceId(e.target.value)}
+                  >
+                    <option value="">— Ressource —</option>
+                    {ressourcesCompatibles.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.nom}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="datetime-local"
+                    className="w-full rounded border border-slate-300 px-2 py-1 text-xs"
+                    value={debutCreneau}
+                    onChange={(e) => setDebutCreneau(e.target.value)}
+                  />
+                  <button
+                    onClick={() =>
+                      void runAction(async () => {
+                        await reserverCreneau.mutateAsync({
+                          prestation: selectedPrestation.id,
+                          ressource: Number(ressourceId),
+                          folio: folio.id,
+                          debut: debutCreneau,
+                        })
+                        setPrestationId('')
+                        setRessourceId('')
+                      })
+                    }
+                    disabled={reserverCreneau.isPending || !ressourceId || !debutCreneau}
+                    className="w-full rounded bg-indigo-600 px-2 py-1 text-xs text-white disabled:opacity-50"
+                  >
+                    Réserver le créneau
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
