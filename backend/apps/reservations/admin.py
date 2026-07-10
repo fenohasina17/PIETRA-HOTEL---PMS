@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Folio, LigneFolio, Paiement, Reservation, Sejour
+from .models import Folio, LigneFolio, Paiement, Reservation, Sejour, SessionCaisse
 
 
 @admin.register(Reservation)
@@ -37,3 +37,12 @@ class FolioAdmin(admin.ModelAdmin):
     list_display = ('id', 'sejour', 'hotel', 'statut', 'total_lignes', 'total_paiements', 'solde')
     list_filter = ('hotel', 'statut')
     inlines = [LigneFolioInline, PaiementInline]
+
+
+@admin.register(SessionCaisse)
+class SessionCaisseAdmin(admin.ModelAdmin):
+    list_display = (
+        'caissier', 'hotel', 'statut', 'fond_ouverture', 'total_encaisse', 'fond_cloture_declare',
+        'ecart', 'ouverte_at',
+    )
+    list_filter = ('hotel', 'statut')

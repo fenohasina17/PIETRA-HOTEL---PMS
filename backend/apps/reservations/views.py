@@ -3,13 +3,19 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from apps.core.models import Hotel
 from apps.core.viewsets import HotelFilterMixin, HotelScopedViewSet
 from apps.rooms.models import Room
 from apps.rooms.services import RoomTransitionError
 
 from . import services
-from .models import Folio, Reservation, Sejour
-from .serializers import FolioSerializer, ReservationSerializer, SejourSerializer
+from .models import Folio, Reservation, Sejour, SessionCaisse
+from .serializers import (
+    FolioSerializer,
+    ReservationSerializer,
+    SejourSerializer,
+    SessionCaisseSerializer,
+)
 from .services import ReservationError
 
 
@@ -164,3 +170,45 @@ class FolioViewSet(viewsets.ReadOnlyModelViewSet):
         except ReservationError as exc:
             return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(self.get_serializer(folio).data, status=status.HTTP_201_CREATED)
+
+
+class SessionCaisseViewSet(HotelFilterMixin, HotelScopedViewSet):
+    queryset = SessionCaisse.objects.select_related('hotel', 'caissier').all()
+    serializer_class = SessionCaisseSerializer
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        params = self.request.query_params
+        for field in ('statut', 'caissier'):
+            value = params.get(field)
+            if value:
+                qs = qs.filter(**{field: value})
+        return qs
+
+    def create(self, request, *args, **kwargs):
+        hotel_id = request.data.get('hotel') or request.user.hotel_id
+        hotel = Hotel.objects.filter(pk=hotel_id).first()
+        if hotel is None:
+            return Response({'detail': 'hotel est requis.'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            session = services.open_session(
+                hotel=hotel,
+                caissier=request.user,
+                fond_ouverture=request.data.get('fond_ouverture', 0),
+            )
+        except ReservationError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        output = self.get_serializer(session)
+        headers = self.get_success_headers(output.data)
+        return Response(output.data, status=status.HTTP_201_CREATED, headers=headers)
+
+    @action(detail=True, methods=['post'])
+    def close(self, request, pk=None):
+        session = self.get_object()
+        try:
+            services.close_session(
+                session, fond_cloture_declare=request.data.get('fond_cloture_declare'),
+            )
+        except ReservationError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(self.get_serializer(session).data)

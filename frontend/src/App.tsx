@@ -4,6 +4,7 @@ import { AuthProvider } from './app/AuthContext'
 import { HotelProvider } from './app/HotelContext'
 import { ProtectedRoute } from './app/ProtectedRoute'
 import { LoginPage } from './features/auth/LoginPage'
+import { CaissePage } from './features/caisse/CaissePage'
 import { HousekeepingList } from './features/housekeeping/HousekeepingList'
 import { MaintenanceList } from './features/maintenance/MaintenanceList'
 import { ReservationsPage } from './features/reservations/ReservationsPage'
@@ -21,6 +22,7 @@ function App() {
                 <Route index element={<Navigate to="/rooms" replace />} />
                 <Route path="/rooms" element={<RoomBoard />} />
                 <Route path="/reservations" element={<ReservationsPage />} />
+                <Route path="/caisse" element={<CaissePage />} />
                 <Route path="/housekeeping" element={<HousekeepingList />} />
                 <Route path="/maintenance" element={<MaintenanceList />} />
               </Route>

@@ -176,6 +176,66 @@ class LigneFolio(models.Model):
         return self.quantite * self.montant_unitaire
 
 
+class SessionCaisse(models.Model):
+    class Statut(models.TextChoices):
+        OUVERTE = 'OUVERTE', 'Ouverte'
+        CLOTUREE = 'CLOTUREE', 'Clôturée'
+
+    hotel = models.ForeignKey(Hotel, on_delete=models.CASCADE, related_name='sessions_caisse')
+    caissier = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='sessions_caisse'
+    )
+    statut = models.CharField(max_length=20, choices=Statut.choices, default=Statut.OUVERTE)
+    fond_ouverture = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    ouverte_at = models.DateTimeField(auto_now_add=True)
+    fond_cloture_declare = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    cloturee_at = models.DateTimeField(null=True, blank=True)
+    notes = models.TextField(blank=True)
+
+    objects = HotelScopedQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = 'Session de caisse'
+        verbose_name_plural = 'Sessions de caisse'
+        ordering = ['-ouverte_at']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['caissier'],
+                condition=Q(statut='OUVERTE'),
+                name='une_session_ouverte_par_caissier',
+            )
+        ]
+
+    def __str__(self):
+        return f'{self.caissier} · {self.hotel.code} · {self.get_statut_display()}'
+
+    def _total_par_mode_queryset(self):
+        return (
+            self.paiements.values('mode_paiement')
+            .annotate(total=Sum('montant'))
+            .order_by('mode_paiement')
+        )
+
+    @property
+    def total_par_mode(self):
+        return {row['mode_paiement']: row['total'] for row in self._total_par_mode_queryset()}
+
+    @property
+    def total_encaisse(self):
+        return self.paiements.aggregate(
+            total=Coalesce(
+                Sum('montant'), Decimal('0'), output_field=DecimalField(max_digits=10, decimal_places=2)
+            )
+        )['total']
+
+    @property
+    def ecart(self):
+        if self.fond_cloture_declare is None:
+            return None
+        total_especes = self.total_par_mode.get('ESPECES', Decimal('0'))
+        return self.fond_cloture_declare - (self.fond_ouverture + total_especes)
+
+
 class Paiement(models.Model):
     class ModePaiement(models.TextChoices):
         ESPECES = 'ESPECES', 'Espèces'
@@ -187,6 +247,14 @@ class Paiement(models.Model):
     folio = models.ForeignKey(Folio, on_delete=models.CASCADE, related_name='paiements')
     montant = models.DecimalField(max_digits=10, decimal_places=2)
     mode_paiement = models.CharField(max_length=20, choices=ModePaiement.choices)
+    session_caisse = models.ForeignKey(
+        SessionCaisse,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='paiements',
+        help_text="Session de caisse pendant laquelle le paiement a été encaissé.",
+    )
     cree_par = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True
     )

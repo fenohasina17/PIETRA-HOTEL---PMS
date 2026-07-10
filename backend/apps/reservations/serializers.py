@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Folio, LigneFolio, Paiement, Reservation, Sejour
+from .models import Folio, LigneFolio, Paiement, Reservation, Sejour, SessionCaisse
 
 
 class ReservationSerializer(serializers.ModelSerializer):
@@ -42,8 +42,28 @@ class LigneFolioSerializer(serializers.ModelSerializer):
 class PaiementSerializer(serializers.ModelSerializer):
     class Meta:
         model = Paiement
-        fields = ['id', 'folio', 'montant', 'mode_paiement', 'cree_par', 'date', 'notes']
-        read_only_fields = ['cree_par', 'date']
+        fields = [
+            'id', 'folio', 'montant', 'mode_paiement', 'session_caisse', 'cree_par', 'date', 'notes',
+        ]
+        # session_caisse est déduite de la session ouverte du caissier par add_payment.
+        read_only_fields = ['session_caisse', 'cree_par', 'date']
+
+
+class SessionCaisseSerializer(serializers.ModelSerializer):
+    total_par_mode = serializers.DictField(child=serializers.DecimalField(max_digits=10, decimal_places=2), read_only=True)
+    total_encaisse = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    ecart = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True, allow_null=True)
+
+    class Meta:
+        model = SessionCaisse
+        fields = [
+            'id', 'hotel', 'caissier', 'statut', 'fond_ouverture', 'ouverte_at',
+            'fond_cloture_declare', 'cloturee_at', 'notes',
+            'total_par_mode', 'total_encaisse', 'ecart',
+        ]
+        # caissier est toujours l'utilisateur connecté (jamais fourni par le client) ; statut/
+        # fond_cloture_declare/cloturee_at ne changent que via l'action close.
+        read_only_fields = ['caissier', 'statut', 'ouverte_at', 'fond_cloture_declare', 'cloturee_at']
 
 
 class FolioSerializer(serializers.ModelSerializer):

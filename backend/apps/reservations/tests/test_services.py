@@ -15,6 +15,7 @@ from apps.reservations.services import (
     check_in_walkin,
     check_out_sejour,
     create_reservation,
+    open_session,
 )
 from apps.rooms.models import Room, RoomType
 from apps.rooms.services import RoomTransitionError
@@ -127,6 +128,7 @@ def test_check_out_sejour_twice_raises(room, reception_user):
 
 
 def test_add_line_and_payment_update_solde(room, reception_user):
+    open_session(hotel=room.hotel, caissier=reception_user)
     sejour = check_in_walkin(
         hotel=room.hotel, room=room, client_nom='Client', date_depart_prevue=TODAY + timedelta(days=1),
         user=reception_user,
@@ -143,7 +145,32 @@ def test_add_line_and_payment_update_solde(room, reception_user):
     assert folio.solde == initial_solde + Decimal('15000') - Decimal('50000')
 
 
+def test_add_folio_line_accepts_raw_string_amount(room, reception_user):
+    # Reproduit ce que la vue reçoit via request.data.get('montant_unitaire') (pas de coercion
+    # DRF) : sans conversion en Decimal, quantite (int) * montant_unitaire (str) fait de la
+    # répétition de chaîne au lieu d'un calcul — bug silencieux, pas un crash.
+    sejour = check_in_walkin(
+        hotel=room.hotel, room=room, client_nom='Client', date_depart_prevue=TODAY + timedelta(days=1),
+        user=reception_user,
+    )
+    ligne = add_folio_line(
+        sejour.folio, type=LigneFolio.Type.DIVERS, libelle='Massage', montant_unitaire='25000',
+        quantite=2, user=reception_user,
+    )
+    assert ligne.montant_total == Decimal('50000')
+
+
+def test_add_payment_refused_without_open_session(room, reception_user):
+    sejour = check_in_walkin(
+        hotel=room.hotel, room=room, client_nom='Client', date_depart_prevue=TODAY + timedelta(days=1),
+        user=reception_user,
+    )
+    with pytest.raises(ReservationError):
+        add_payment(sejour.folio, montant=Decimal('1000'), mode_paiement='ESPECES', user=reception_user)
+
+
 def test_cannot_add_line_or_payment_to_closed_folio(room, reception_user):
+    open_session(hotel=room.hotel, caissier=reception_user)
     sejour = check_in_walkin(
         hotel=room.hotel, room=room, client_nom='Client', date_depart_prevue=TODAY + timedelta(days=1),
         user=reception_user,

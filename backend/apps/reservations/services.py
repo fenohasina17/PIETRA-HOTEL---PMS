@@ -1,13 +1,28 @@
+from decimal import Decimal, InvalidOperation
+
 from django.db import transaction
 from django.utils import timezone
 
 from apps.rooms import services as room_services
 
-from .models import Folio, LigneFolio, Paiement, Reservation, Sejour
+from .models import Folio, LigneFolio, Paiement, Reservation, Sejour, SessionCaisse
 
 
 class ReservationError(Exception):
     """Raised when a requested reservation/séjour/folio transition violates a business rule."""
+
+
+def _to_decimal(value, field_name):
+    """Coerce an amount coming from the API (raw str/int/float in request.data) to Decimal.
+
+    Model field assignment doesn't auto-cast to Decimal, so leaving a str/float here would
+    corrupt in-memory arithmetic (e.g. LigneFolio.montant_total, SessionCaisse.ecart) even
+    though it looks fine once reloaded from the DB.
+    """
+    try:
+        return Decimal(str(value))
+    except (InvalidOperation, TypeError):
+        raise ReservationError(f'Montant invalide pour {field_name} : {value!r}.')
 
 
 def create_reservation(
@@ -143,7 +158,7 @@ def add_folio_line(folio, *, type, libelle, montant_unitaire, quantite=1, user=N
         folio=folio,
         type=type,
         libelle=libelle,
-        montant_unitaire=montant_unitaire,
+        montant_unitaire=_to_decimal(montant_unitaire, 'montant_unitaire'),
         quantite=quantite,
         cree_par=user,
     )
@@ -152,6 +167,32 @@ def add_folio_line(folio, *, type, libelle, montant_unitaire, quantite=1, user=N
 def add_payment(folio, *, montant, mode_paiement, user=None, notes=''):
     if folio.statut != Folio.Statut.OUVERT:
         raise ReservationError('Ce folio est clôturé, impossible d\'ajouter un paiement.')
+
+    session = SessionCaisse.objects.filter(caissier=user, statut=SessionCaisse.Statut.OUVERTE).first()
+    if session is None:
+        raise ReservationError(
+            "Vous devez ouvrir une session de caisse avant d'encaisser un paiement."
+        )
+
     return Paiement.objects.create(
-        folio=folio, montant=montant, mode_paiement=mode_paiement, cree_par=user, notes=notes,
+        folio=folio, montant=_to_decimal(montant, 'montant'), mode_paiement=mode_paiement,
+        session_caisse=session, cree_par=user, notes=notes,
     )
+
+
+def open_session(*, hotel, caissier, fond_ouverture=0):
+    if SessionCaisse.objects.filter(caissier=caissier, statut=SessionCaisse.Statut.OUVERTE).exists():
+        raise ReservationError('Ce caissier a déjà une session de caisse ouverte.')
+    return SessionCaisse.objects.create(
+        hotel=hotel, caissier=caissier, fond_ouverture=_to_decimal(fond_ouverture, 'fond_ouverture'),
+    )
+
+
+def close_session(session, *, fond_cloture_declare):
+    if session.statut != SessionCaisse.Statut.OUVERTE:
+        raise ReservationError('Cette session de caisse est déjà clôturée.')
+    session.statut = SessionCaisse.Statut.CLOTUREE
+    session.fond_cloture_declare = _to_decimal(fond_cloture_declare, 'fond_cloture_declare')
+    session.cloturee_at = timezone.now()
+    session.save(update_fields=['statut', 'fond_cloture_declare', 'cloturee_at'])
+    return session

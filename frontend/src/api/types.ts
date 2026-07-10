@@ -192,3 +192,20 @@ export interface Folio {
   total_paiements: string
   solde: string
 }
+
+export type SessionCaisseStatut = 'OUVERTE' | 'CLOTUREE'
+
+export interface SessionCaisse {
+  id: number
+  hotel: number
+  caissier: number
+  statut: SessionCaisseStatut
+  fond_ouverture: string
+  ouverte_at: string
+  fond_cloture_declare: string | null
+  cloturee_at: string | null
+  notes: string
+  total_par_mode: Record<string, string>
+  total_encaisse: string
+  ecart: string | null
+}
