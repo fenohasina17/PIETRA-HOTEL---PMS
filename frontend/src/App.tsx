@@ -1,0 +1,34 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { AppLayout } from './app/AppLayout'
+import { AuthProvider } from './app/AuthContext'
+import { HotelProvider } from './app/HotelContext'
+import { ProtectedRoute } from './app/ProtectedRoute'
+import { LoginPage } from './features/auth/LoginPage'
+import { HousekeepingList } from './features/housekeeping/HousekeepingList'
+import { MaintenanceList } from './features/maintenance/MaintenanceList'
+import { RoomBoard } from './features/rooms/RoomBoard'
+
+function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <HotelProvider>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route element={<ProtectedRoute />}>
+              <Route element={<AppLayout />}>
+                <Route index element={<Navigate to="/rooms" replace />} />
+                <Route path="/rooms" element={<RoomBoard />} />
+                <Route path="/housekeeping" element={<HousekeepingList />} />
+                <Route path="/maintenance" element={<MaintenanceList />} />
+              </Route>
+            </Route>
+            <Route path="*" element={<Navigate to="/rooms" replace />} />
+          </Routes>
+        </HotelProvider>
+      </AuthProvider>
+    </BrowserRouter>
+  )
+}
+
+export default App
