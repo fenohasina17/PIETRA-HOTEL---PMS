@@ -76,7 +76,7 @@ class FolioSerializer(serializers.ModelSerializer):
     class Meta:
         model = Folio
         fields = [
-            'id', 'sejour', 'hotel', 'statut', 'ouvert_at', 'cloture_at',
+            'id', 'sejour', 'client_nom', 'hotel', 'statut', 'ouvert_at', 'cloture_at',
             'lignes', 'paiements', 'total_lignes', 'total_paiements', 'solde',
         ]
         read_only_fields = ['statut', 'ouvert_at', 'cloture_at']

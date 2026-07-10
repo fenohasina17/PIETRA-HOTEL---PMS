@@ -10,6 +10,7 @@ import { CaissePage } from './features/caisse/CaissePage'
 import { HousekeepingList } from './features/housekeeping/HousekeepingList'
 import { MaintenanceList } from './features/maintenance/MaintenanceList'
 import { ReservationsPage } from './features/reservations/ReservationsPage'
+import { VenteComptantPage } from './features/reservations/VenteComptantPage'
 import { RoomBoard } from './features/rooms/RoomBoard'
 
 function App() {
@@ -27,6 +28,7 @@ function App() {
                 <Route path="/caisse" element={<CaissePage />} />
                 <Route path="/boutique" element={<BoutiquePage />} />
                 <Route path="/activites" element={<ActivitesPage />} />
+                <Route path="/vente-comptant" element={<VenteComptantPage />} />
                 <Route path="/housekeeping" element={<HousekeepingList />} />
                 <Route path="/maintenance" element={<MaintenanceList />} />
               </Route>

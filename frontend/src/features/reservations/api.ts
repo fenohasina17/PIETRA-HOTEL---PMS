@@ -143,3 +143,28 @@ export function useAddPayment() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['folio'] }),
   })
 }
+
+export function useFoliosComptant(hotelId: number | null) {
+  return useQuery({
+    queryKey: ['folio', 'comptant', hotelId],
+    queryFn: () => apiGetList<Folio>(`/reservations/folios/?hotel=${hotelId}&comptant=true`),
+    enabled: hotelId !== null,
+  })
+}
+
+export function useOpenFolioComptant() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ hotel, client_nom }: { hotel: number; client_nom: string }) =>
+      apiPost<Folio>('/reservations/folios/comptant/', { hotel, client_nom }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['folio', 'comptant'] }),
+  })
+}
+
+export function useCloturerFolioComptant() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (folioId: number) => apiPost<Folio>(`/reservations/folios/${folioId}/cloturer/`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['folio', 'comptant'] }),
+  })
+}

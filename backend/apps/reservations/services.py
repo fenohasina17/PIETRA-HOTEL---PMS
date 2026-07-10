@@ -189,3 +189,24 @@ def close_session(session, *, fond_cloture_declare):
     session.cloturee_at = timezone.now()
     session.save(update_fields=['statut', 'fond_cloture_declare', 'cloturee_at'])
     return session
+
+
+def open_folio_comptant(*, hotel, client_nom, user=None):
+    return Folio.objects.create(hotel=hotel, sejour=None, client_nom=client_nom)
+
+
+def cloturer_folio_comptant(folio, user=None):
+    if folio.sejour_id is not None:
+        raise ReservationError(
+            "Ce folio est rattaché à un séjour, il se clôture via le check-out (check_out_sejour)."
+        )
+    if folio.statut != Folio.Statut.OUVERT:
+        raise ReservationError('Ce folio est déjà clôturé.')
+    if folio.solde > 0:
+        raise ReservationError(
+            f"Solde non réglé ({folio.solde}) : encaissez le paiement avant de clôturer."
+        )
+    folio.statut = Folio.Statut.CLOTURE
+    folio.cloture_at = timezone.now()
+    folio.save(update_fields=['statut', 'cloture_at'])
+    return folio

@@ -135,10 +135,35 @@ class FolioViewSet(viewsets.ReadOnlyModelViewSet):
         user = self.request.user
         if user.hotel_id:
             qs = qs.filter(hotel_id=user.hotel_id)
-        sejour_id = self.request.query_params.get('sejour')
+        params = self.request.query_params
+        sejour_id = params.get('sejour')
         if sejour_id:
             qs = qs.filter(sejour_id=sejour_id)
+        hotel_id = params.get('hotel')
+        if hotel_id:
+            qs = qs.filter(hotel_id=hotel_id)
+        if params.get('comptant', '').lower() in ('true', '1'):
+            qs = qs.filter(sejour__isnull=True)
         return qs
+
+    @action(detail=False, methods=['post'])
+    def comptant(self, request):
+        hotel = Hotel.objects.filter(pk=request.data.get('hotel')).first()
+        if hotel is None:
+            return Response({'detail': 'hotel est requis.'}, status=status.HTTP_400_BAD_REQUEST)
+        folio = services.open_folio_comptant(
+            hotel=hotel, client_nom=request.data.get('client_nom', ''), user=request.user,
+        )
+        return Response(self.get_serializer(folio).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['post'])
+    def cloturer(self, request, pk=None):
+        folio = self.get_object()
+        try:
+            services.cloturer_folio_comptant(folio, user=request.user)
+        except ReservationError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(self.get_serializer(folio).data)
 
     @action(detail=True, methods=['post'], url_path='add-line')
     def add_line(self, request, pk=None):

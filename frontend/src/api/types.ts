@@ -181,7 +181,8 @@ export interface Paiement {
 
 export interface Folio {
   id: number
-  sejour: number
+  sejour: number | null
+  client_nom: string
   hotel: number
   statut: 'OUVERT' | 'CLOTURE'
   ouvert_at: string

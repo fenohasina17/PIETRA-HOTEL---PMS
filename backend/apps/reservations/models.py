@@ -107,7 +107,20 @@ class Folio(models.Model):
         OUVERT = 'OUVERT', 'Ouvert'
         CLOTURE = 'CLOTURE', 'Clôturé'
 
-    sejour = models.OneToOneField(Sejour, on_delete=models.CASCADE, related_name='folio')
+    sejour = models.OneToOneField(
+        Sejour,
+        on_delete=models.CASCADE,
+        related_name='folio',
+        null=True,
+        blank=True,
+        help_text="Vide pour une vente comptant hors séjour (client de passage).",
+    )
+    client_nom = models.CharField(
+        max_length=150,
+        blank=True,
+        help_text="Nom du client pour une vente comptant ; non utilisé quand sejour est renseigné "
+        "(le nom vient alors de sejour.client_nom).",
+    )
     hotel = models.ForeignKey(Hotel, on_delete=models.CASCADE, related_name='folios')
     statut = models.CharField(max_length=20, choices=Statut.choices, default=Statut.OUVERT)
     ouvert_at = models.DateTimeField(auto_now_add=True)
@@ -121,7 +134,7 @@ class Folio(models.Model):
         ordering = ['-ouvert_at']
 
     def __str__(self):
-        return f'Folio #{self.pk} · {self.sejour}'
+        return f'Folio #{self.pk} · {self.sejour or self.client_nom}'
 
     @property
     def total_lignes(self):
