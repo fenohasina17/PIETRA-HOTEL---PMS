@@ -1,13 +1,20 @@
+from django.utils.dateparse import parse_date
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from apps.core.models import Hotel
 from apps.core.viewsets import HotelFilterMixin, HotelScopedViewSet
 
 from . import services
-from .models import Room, RoomStateLog, RoomType
-from .serializers import RoomSerializer, RoomStateLogSerializer, RoomTypeSerializer
-from .services import RoomTransitionError
+from .models import Room, RoomStateLog, RoomType, Saison, TarifSaisonnier
+from .serializers import (
+    RoomSerializer,
+    RoomStateLogSerializer,
+    RoomTypeSerializer,
+    SaisonSerializer,
+)
+from .services import RoomTransitionError, TarificationError
 
 
 class RoomTypeViewSet(HotelFilterMixin, HotelScopedViewSet):
@@ -43,6 +50,60 @@ class RoomViewSet(HotelFilterMixin, HotelScopedViewSet):
         approved = bool(request.data.get('approved', True))
         services.inspect(room, request.user, approved=approved)
         return Response(self.get_serializer(room).data)
+
+
+class SaisonViewSet(HotelFilterMixin, HotelScopedViewSet):
+    queryset = Saison.objects.select_related('hotel').prefetch_related('tarifs__room_type').all()
+    serializer_class = SaisonSerializer
+
+    def create(self, request, *args, **kwargs):
+        hotel = Hotel.objects.filter(pk=request.data.get('hotel')).first()
+        date_debut = parse_date(str(request.data.get('date_debut', '')))
+        date_fin = parse_date(str(request.data.get('date_fin', '')))
+        if hotel is None or date_debut is None or date_fin is None:
+            return Response(
+                {'detail': 'hotel, date_debut et date_fin (AAAA-MM-JJ) sont requis.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            saison = services.create_saison(
+                hotel=hotel, nom=request.data.get('nom', ''), date_debut=date_debut,
+                date_fin=date_fin,
+            )
+        except TarificationError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        output = self.get_serializer(saison)
+        headers = self.get_success_headers(output.data)
+        return Response(output.data, status=status.HTTP_201_CREATED, headers=headers)
+
+    @action(detail=True, methods=['post'], url_path='definir-tarif')
+    def definir_tarif(self, request, pk=None):
+        saison = self.get_object()
+        room_type = RoomType.objects.filter(pk=request.data.get('room_type')).first()
+        if room_type is None:
+            return Response(
+                {'detail': 'Type de chambre introuvable.'}, status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            services.set_tarif_saisonnier(saison, room_type, request.data.get('prix_nuit'))
+        except TarificationError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        # Queryset avec prefetch_related('tarifs__room_type') : sans ce refresh, le tarif qu'on
+        # vient de créer/modifier n'apparaîtrait pas dans la réponse (cf. le bug du Lot 7).
+        saison.refresh_from_db()
+        return Response(self.get_serializer(saison).data)
+
+    @action(detail=True, methods=['post'], url_path='supprimer-tarif')
+    def supprimer_tarif(self, request, pk=None):
+        saison = self.get_object()
+        tarif = TarifSaisonnier.objects.filter(
+            pk=request.data.get('tarif_id'), saison=saison,
+        ).first()
+        if tarif is None:
+            return Response({'detail': 'Tarif introuvable.'}, status=status.HTTP_400_BAD_REQUEST)
+        services.supprimer_tarif_saisonnier(tarif)
+        saison.refresh_from_db()
+        return Response(self.get_serializer(saison).data)
 
 
 class RoomStateLogViewSet(viewsets.ReadOnlyModelViewSet):

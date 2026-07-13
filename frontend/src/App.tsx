@@ -13,6 +13,7 @@ import { ReservationsPage } from './features/reservations/ReservationsPage'
 import { VenteComptantPage } from './features/reservations/VenteComptantPage'
 import { RestaurantPage } from './features/restaurant/RestaurantPage'
 import { RoomBoard } from './features/rooms/RoomBoard'
+import { TarificationPage } from './features/tarification/TarificationPage'
 
 function App() {
   return (
@@ -31,6 +32,7 @@ function App() {
                 <Route path="/activites" element={<ActivitesPage />} />
                 <Route path="/vente-comptant" element={<VenteComptantPage />} />
                 <Route path="/restaurant" element={<RestaurantPage />} />
+                <Route path="/tarification" element={<TarificationPage />} />
                 <Route path="/housekeeping" element={<HousekeepingList />} />
                 <Route path="/maintenance" element={<MaintenanceList />} />
               </Route>

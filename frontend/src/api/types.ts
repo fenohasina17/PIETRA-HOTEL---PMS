@@ -52,6 +52,23 @@ export interface RoomType {
   prix_nuit: string
 }
 
+export interface TarifSaisonnier {
+  id: number
+  saison: number
+  room_type: number
+  room_type_nom: string
+  prix_nuit: string
+}
+
+export interface Saison {
+  id: number
+  hotel: number
+  nom: string
+  date_debut: string
+  date_fin: string
+  tarifs: TarifSaisonnier[]
+}
+
 export type Occupation = 'VACANT' | 'OCCUPE' | 'ARRIVEE_PREVUE' | 'DEPART_PREVU'
 export type Proprete = 'PROPRE' | 'SALE' | 'EN_COURS' | 'INSPECTEE'
 export type Disponibilite = 'EN_SERVICE' | 'OOS' | 'OOO'
@@ -154,7 +171,12 @@ export interface Sejour {
   notes: string
 }
 
-export type LigneFolioType = 'HEBERGEMENT' | 'DIVERS'
+export type LigneFolioType =
+  | 'HEBERGEMENT'
+  | 'BOUTIQUE'
+  | 'ACTIVITE'
+  | 'RESTAURANT'
+  | 'DIVERS'
 export type ModePaiement = 'ESPECES' | 'CARTE' | 'MOBILE_MONEY' | 'VIREMENT' | 'AUTRE'
 
 export interface LigneFolio {

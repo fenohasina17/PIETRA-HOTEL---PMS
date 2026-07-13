@@ -18,7 +18,7 @@ from apps.reservations.services import (
     open_session,
 )
 from apps.rooms.models import Room, RoomType
-from apps.rooms.services import RoomTransitionError
+from apps.rooms.services import RoomTransitionError, create_saison, set_tarif_saisonnier
 
 pytestmark = pytest.mark.django_db
 
@@ -33,6 +33,30 @@ def test_create_reservation_snapshots_price(hotel, room_type):
     assert reservation.prix_nuit_applique == room_type.prix_nuit
     assert reservation.statut == Reservation.Statut.CONFIRMEE
     assert reservation.nb_nuits == 2
+
+
+def test_create_reservation_uses_seasonal_price_for_arrival_date(hotel, room_type):
+    saison = create_saison(
+        hotel=hotel, nom='Haute saison', date_debut=TODAY, date_fin=TODAY + timedelta(days=10),
+    )
+    set_tarif_saisonnier(saison, room_type, Decimal('200000'))
+
+    reservation = create_reservation(
+        hotel=hotel, room_type=room_type, date_arrivee=TODAY, date_depart=TODAY + timedelta(days=2),
+        client_nom='Rakoto',
+    )
+    assert reservation.prix_nuit_applique == Decimal('200000')
+
+
+def test_check_in_walkin_uses_seasonal_price_for_today(room, reception_user, room_type):
+    saison = create_saison(hotel=room.hotel, nom='Haute saison', date_debut=TODAY, date_fin=TODAY)
+    set_tarif_saisonnier(saison, room_type, Decimal('180000'))
+
+    sejour = check_in_walkin(
+        hotel=room.hotel, room=room, client_nom='Client', date_depart_prevue=TODAY + timedelta(days=1),
+        user=reception_user,
+    )
+    assert sejour.folio.lignes.get().montant_unitaire == Decimal('180000')
 
 
 def test_create_reservation_rejects_invalid_dates(hotel, room_type):

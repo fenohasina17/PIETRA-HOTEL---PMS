@@ -37,7 +37,7 @@ def create_reservation(
         client_telephone=client_telephone,
         client_email=client_email,
         source=source,
-        prix_nuit_applique=room_type.prix_nuit,
+        prix_nuit_applique=room_services.get_prix_nuit(room_type, date_arrivee),
         notes=notes,
     )
 
@@ -122,7 +122,7 @@ def check_in_walkin(
         nb_enfants=nb_enfants,
         date_depart_prevue=date_depart_prevue,
         reservation=None,
-        prix_nuit_applique=room.room_type.prix_nuit,
+        prix_nuit_applique=room_services.get_prix_nuit(room.room_type, timezone.localdate()),
     )
 
 

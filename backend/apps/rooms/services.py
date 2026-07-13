@@ -1,11 +1,17 @@
 from django.db import transaction
 from django.utils import timezone
 
-from .models import Room, RoomStateLog
+from apps.core.utils import to_decimal
+
+from .models import Room, RoomStateLog, Saison, TarifSaisonnier
 
 
 class RoomTransitionError(Exception):
     """Raised when a requested room-state transition violates a business rule."""
+
+
+class TarificationError(Exception):
+    """Raised when a requested seasonal-pricing change violates a business rule."""
 
 
 def _log(room, axe, ancienne_valeur, nouvelle_valeur, user, source):
@@ -87,3 +93,46 @@ def inspect(room, user, approved=True):
     nouvelle_valeur = Room.Proprete.INSPECTEE if approved else Room.Proprete.SALE
     set_proprete(room, nouvelle_valeur, user, source=RoomStateLog.Source.CONTROLE)
     return room
+
+
+def create_saison(*, hotel, nom, date_debut, date_fin):
+    if date_fin < date_debut:
+        raise TarificationError('La date de fin doit être postérieure ou égale à la date de début.')
+    chevauche = Saison.objects.filter(
+        hotel=hotel, date_debut__lte=date_fin, date_fin__gte=date_debut,
+    ).exists()
+    if chevauche:
+        raise TarificationError('Cette saison chevauche une saison déjà définie pour cet hôtel.')
+    return Saison.objects.create(hotel=hotel, nom=nom, date_debut=date_debut, date_fin=date_fin)
+
+
+def set_tarif_saisonnier(saison, room_type, prix_nuit):
+    if room_type.hotel_id != saison.hotel_id:
+        raise TarificationError("Ce type de chambre n'appartient pas à l'hôtel de cette saison.")
+    try:
+        prix_nuit = to_decimal(prix_nuit)
+    except ValueError as exc:
+        raise TarificationError(str(exc))
+    tarif, _ = TarifSaisonnier.objects.update_or_create(
+        saison=saison, room_type=room_type, defaults={'prix_nuit': prix_nuit},
+    )
+    return tarif
+
+
+def supprimer_tarif_saisonnier(tarif):
+    tarif.delete()
+
+
+def get_prix_nuit(room_type, date):
+    """Résout le tarif de la nuitée pour ce type de chambre à cette date.
+
+    Retombe sur RoomType.prix_nuit si aucune saison ne couvre cette date pour ce type de
+    chambre — la tarification saisonnière est une surcouche optionnelle, pas un remplacement.
+    """
+    tarif = (
+        TarifSaisonnier.objects.filter(
+            room_type=room_type, saison__date_debut__lte=date, saison__date_fin__gte=date,
+        )
+        .first()
+    )
+    return tarif.prix_nuit if tarif else room_type.prix_nuit
