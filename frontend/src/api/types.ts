@@ -272,3 +272,38 @@ export interface CreneauReservation {
   ligne_folio: number | null
   notes: string
 }
+
+export type PlatCategorie = 'ENTREE' | 'PLAT' | 'DESSERT' | 'BOISSON' | 'AUTRE'
+
+export interface Plat {
+  id: number
+  hotel: number
+  categorie: PlatCategorie
+  nom: string
+  prix: string
+}
+
+export interface LigneCommande {
+  id: number
+  commande: number
+  plat: number
+  quantite: number
+  prix_unitaire: string
+  notes: string
+  montant_total: string
+}
+
+export type CommandeStatut = 'OUVERTE' | 'CLOTUREE'
+
+export interface Commande {
+  id: number
+  hotel: number
+  folio: number
+  table: string
+  statut: CommandeStatut
+  ouverte_at: string
+  cloturee_at: string | null
+  notes: string
+  lignes: LigneCommande[]
+  total: string
+}
