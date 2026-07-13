@@ -1,17 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError } from '../../api/client'
 import { useHotel } from '../../app/HotelContext'
 import { useRoomTypes } from '../rooms/api'
-import { useCancelReservation, useCreateReservation, useReservations } from './api'
-
-const STATUT_LABEL: Record<string, string> = {
-  EN_ATTENTE: 'En attente',
-  CONFIRMEE: 'Confirmée',
-  ARRIVEE: 'Arrivée',
-  ANNULEE: 'Annulée',
-  NO_SHOW: 'No-show',
-}
+import { useCreateReservation } from './api'
+import { ReservationsCalendar } from './ReservationsCalendar'
 
 function todayIso() {
   return new Date().toISOString().slice(0, 10)
@@ -19,10 +12,8 @@ function todayIso() {
 
 export function ReservationsPage() {
   const { currentHotelId } = useHotel()
-  const { data: reservations = [], isLoading } = useReservations(currentHotelId)
   const { data: roomTypes = [] } = useRoomTypes(currentHotelId)
   const createReservation = useCreateReservation()
-  const cancelReservation = useCancelReservation()
   const [error, setError] = useState<string | null>(null)
 
   const [roomTypeId, setRoomTypeId] = useState('')
@@ -31,8 +22,6 @@ export function ReservationsPage() {
   const [clientNom, setClientNom] = useState('')
   const [clientTelephone, setClientTelephone] = useState('')
   const [nbAdultes, setNbAdultes] = useState(2)
-
-  const roomTypeById = useMemo(() => new Map(roomTypes.map((rt) => [rt.id, rt])), [roomTypes])
 
   const runAction = async (fn: () => Promise<unknown>) => {
     setError(null)
@@ -62,59 +51,12 @@ export function ReservationsPage() {
     })
   }
 
-  if (isLoading) return <p className="text-slate-500">Chargement des réservations…</p>
-
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
       <div>
         <h2 className="mb-4 text-lg font-semibold text-slate-800">Réservations</h2>
         {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-slate-200 text-left text-slate-500">
-              <th className="py-2">Client</th>
-              <th className="py-2">Type</th>
-              <th className="py-2">Arrivée</th>
-              <th className="py-2">Départ</th>
-              <th className="py-2">Statut</th>
-              <th className="py-2" />
-            </tr>
-          </thead>
-          <tbody>
-            {reservations.map((reservation) => (
-              <tr key={reservation.id} className="border-b border-slate-100">
-                <td className="py-2">{reservation.client_nom}</td>
-                <td className="py-2">{roomTypeById.get(reservation.room_type)?.nom ?? '—'}</td>
-                <td className="py-2">{reservation.date_arrivee}</td>
-                <td className="py-2">{reservation.date_depart}</td>
-                <td className="py-2">{STATUT_LABEL[reservation.statut]}</td>
-                <td className="py-2 text-right">
-                  {(reservation.statut === 'CONFIRMEE' || reservation.statut === 'EN_ATTENTE') && (
-                    <button
-                      onClick={() =>
-                        void runAction(() => cancelReservation.mutateAsync(reservation.id))
-                      }
-                      disabled={cancelReservation.isPending}
-                      className="rounded bg-red-100 px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-200 disabled:opacity-50"
-                    >
-                      Annuler
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-            {reservations.length === 0 && (
-              <tr>
-                <td colSpan={6} className="py-4 text-center text-slate-400">
-                  Aucune réservation.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-        <p className="mt-3 text-xs text-slate-400">
-          Le check-in d'une réservation se fait depuis le tableau des chambres.
-        </p>
+        <ReservationsCalendar />
       </div>
 
       <form

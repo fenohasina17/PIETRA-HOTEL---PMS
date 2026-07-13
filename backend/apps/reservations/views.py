@@ -22,12 +22,20 @@ from .services import ReservationError
 class ReservationViewSet(HotelFilterMixin, HotelScopedViewSet):
     queryset = Reservation.objects.select_related('hotel', 'room_type', 'room').all()
     serializer_class = ReservationSerializer
+    # Sans cette restriction, un PATCH/PUT brut passerait par le serializer par défaut et
+    # changerait room/date_arrivee/date_depart sans passer par reschedule_reservation, donc
+    # sans aucune validation métier (chevauchement, type de chambre, hôtel...).
+    http_method_names = ['get', 'post', 'head', 'options']
 
     def get_queryset(self):
         qs = super().get_queryset()
         statut = self.request.query_params.get('statut')
         if statut:
             qs = qs.filter(statut=statut)
+        date_debut = parse_date(self.request.query_params.get('date_debut', ''))
+        date_fin = parse_date(self.request.query_params.get('date_fin', ''))
+        if date_debut and date_fin:
+            qs = qs.filter(date_arrivee__lt=date_fin, date_depart__gt=date_debut)
         return qs
 
     def create(self, request, *args, **kwargs):
@@ -76,6 +84,30 @@ class ReservationViewSet(HotelFilterMixin, HotelScopedViewSet):
             return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(SejourSerializer(sejour).data, status=status.HTTP_201_CREATED)
 
+    @action(detail=True, methods=['post'])
+    def reschedule(self, request, pk=None):
+        reservation = self.get_object()
+        room = None
+        room_id = request.data.get('room')
+        if room_id is not None:
+            room = Room.objects.filter(pk=room_id).first()
+            if room is None:
+                return Response({'detail': 'Chambre introuvable.'}, status=status.HTTP_400_BAD_REQUEST)
+        date_arrivee = parse_date(request.data.get('date_arrivee') or '')
+        date_depart = parse_date(request.data.get('date_depart') or '')
+        if date_arrivee is None or date_depart is None:
+            return Response(
+                {'detail': 'date_arrivee et date_depart (AAAA-MM-JJ) sont requis.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            services.reschedule_reservation(
+                reservation, date_arrivee=date_arrivee, date_depart=date_depart, room=room,
+            )
+        except ReservationError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(self.get_serializer(reservation).data)
+
 
 class SejourViewSet(HotelFilterMixin, HotelScopedViewSet):
     queryset = Sejour.objects.select_related('hotel', 'room', 'reservation').all()
@@ -87,6 +119,10 @@ class SejourViewSet(HotelFilterMixin, HotelScopedViewSet):
         statut = self.request.query_params.get('statut')
         if statut:
             qs = qs.filter(statut=statut)
+        date_debut = parse_date(self.request.query_params.get('date_debut', ''))
+        date_fin = parse_date(self.request.query_params.get('date_fin', ''))
+        if date_debut and date_fin:
+            qs = qs.filter(date_arrivee_reelle__date__lt=date_fin, date_depart_prevue__gt=date_debut)
         return qs
 
     @action(detail=False, methods=['post'], url_path='walk-in')
@@ -119,6 +155,33 @@ class SejourViewSet(HotelFilterMixin, HotelScopedViewSet):
         sejour = self.get_object()
         try:
             services.check_out_sejour(sejour, request.user)
+        except (ReservationError, RoomTransitionError) as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(self.get_serializer(sejour).data)
+
+    @action(detail=True, methods=['post'])
+    def reschedule(self, request, pk=None):
+        sejour = self.get_object()
+        date_depart_prevue = parse_date(request.data.get('date_depart_prevue') or '')
+        if date_depart_prevue is None:
+            return Response(
+                {'detail': 'date_depart_prevue (AAAA-MM-JJ) est requis.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            services.reschedule_sejour_dates(sejour, date_depart_prevue=date_depart_prevue)
+        except ReservationError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(self.get_serializer(sejour).data)
+
+    @action(detail=True, methods=['post'], url_path='reassign-room')
+    def reassign_room(self, request, pk=None):
+        sejour = self.get_object()
+        new_room = Room.objects.filter(pk=request.data.get('room')).first()
+        if new_room is None:
+            return Response({'detail': 'Chambre introuvable.'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            services.reassign_sejour_room(sejour, new_room, request.user)
         except (ReservationError, RoomTransitionError) as exc:
             return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(self.get_serializer(sejour).data)

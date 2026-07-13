@@ -1,8 +1,9 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 import pytest
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from apps.core.models import Hotel
 from apps.reservations.models import Folio, LigneFolio, Reservation, Sejour
@@ -16,6 +17,9 @@ from apps.reservations.services import (
     check_out_sejour,
     create_reservation,
     open_session,
+    reassign_sejour_room,
+    reschedule_reservation,
+    reschedule_sejour_dates,
 )
 from apps.rooms.models import Room, RoomType
 from apps.rooms.services import RoomTransitionError, create_saison, set_tarif_saisonnier
@@ -232,3 +236,406 @@ def test_cancel_reservation_after_check_in_raises(hotel, room_type, room, recept
     check_in_reservation(reservation, room, reception_user)
     with pytest.raises(ReservationError):
         cancel_reservation(reservation, reception_user)
+
+
+@pytest.fixture
+def autre_room(hotel, room_type):
+    return Room.objects.create(hotel=hotel, room_type=room_type, numero='102', etage='1')
+
+
+def test_reschedule_reservation_updates_room_and_dates(hotel, room_type, room, autre_room):
+    reservation = create_reservation(
+        hotel=hotel, room_type=room_type, date_arrivee=TODAY, date_depart=TODAY + timedelta(days=2),
+        client_nom='Rakoto', room=room,
+    )
+    reschedule_reservation(
+        reservation, date_arrivee=TODAY + timedelta(days=3), date_depart=TODAY + timedelta(days=5),
+        room=autre_room,
+    )
+    reservation.refresh_from_db()
+    assert reservation.room_id == autre_room.id
+    assert reservation.date_arrivee == TODAY + timedelta(days=3)
+    assert reservation.date_depart == TODAY + timedelta(days=5)
+
+
+def test_reschedule_reservation_to_unassigned_room_clears_room(hotel, room_type, room):
+    reservation = create_reservation(
+        hotel=hotel, room_type=room_type, date_arrivee=TODAY, date_depart=TODAY + timedelta(days=2),
+        client_nom='Rakoto', room=room,
+    )
+    reschedule_reservation(
+        reservation, date_arrivee=TODAY, date_depart=TODAY + timedelta(days=2), room=None,
+    )
+    reservation.refresh_from_db()
+    assert reservation.room_id is None
+
+
+def test_reschedule_reservation_rejects_after_check_in(hotel, room_type, room, reception_user):
+    reservation = create_reservation(
+        hotel=hotel, room_type=room_type, date_arrivee=TODAY, date_depart=TODAY + timedelta(days=1),
+        client_nom='Rakoto',
+    )
+    check_in_reservation(reservation, room, reception_user)
+    with pytest.raises(ReservationError):
+        reschedule_reservation(
+            reservation, date_arrivee=TODAY, date_depart=TODAY + timedelta(days=2), room=room,
+        )
+
+
+def test_reschedule_reservation_rejects_invalid_dates(hotel, room_type):
+    reservation = create_reservation(
+        hotel=hotel, room_type=room_type, date_arrivee=TODAY, date_depart=TODAY + timedelta(days=2),
+        client_nom='Rakoto',
+    )
+    with pytest.raises(ReservationError):
+        reschedule_reservation(reservation, date_arrivee=TODAY, date_depart=TODAY)
+
+
+def test_reschedule_reservation_rejects_room_from_other_hotel(hotel, room_type):
+    reservation = create_reservation(
+        hotel=hotel, room_type=room_type, date_arrivee=TODAY, date_depart=TODAY + timedelta(days=1),
+        client_nom='Rakoto',
+    )
+    autre_hotel = Hotel.objects.create(code=Hotel.Code.MAJUNGA, nom='Majunga', ville='Majunga')
+    autre_room_type = RoomType.objects.create(hotel=autre_hotel, code='STD', nom='Standard')
+    autre_room = Room.objects.create(hotel=autre_hotel, room_type=autre_room_type, numero='201')
+    with pytest.raises(ReservationError):
+        reschedule_reservation(
+            reservation, date_arrivee=TODAY, date_depart=TODAY + timedelta(days=1), room=autre_room,
+        )
+
+
+def test_reschedule_reservation_rejects_mismatched_room_type(hotel, room_type):
+    reservation = create_reservation(
+        hotel=hotel, room_type=room_type, date_arrivee=TODAY, date_depart=TODAY + timedelta(days=1),
+        client_nom='Rakoto',
+    )
+    autre_type = RoomType.objects.create(hotel=hotel, code='SUP', nom='Supérieure')
+    autre_room = Room.objects.create(hotel=hotel, room_type=autre_type, numero='301')
+    with pytest.raises(ReservationError):
+        reschedule_reservation(
+            reservation, date_arrivee=TODAY, date_depart=TODAY + timedelta(days=1), room=autre_room,
+        )
+
+
+def test_reschedule_reservation_rejects_room_out_of_service(hotel, room_type, room):
+    reservation = create_reservation(
+        hotel=hotel, room_type=room_type, date_arrivee=TODAY, date_depart=TODAY + timedelta(days=1),
+        client_nom='Rakoto',
+    )
+    room.disponibilite = Room.Disponibilite.OOS
+    room.save()
+    with pytest.raises(ReservationError):
+        reschedule_reservation(
+            reservation, date_arrivee=TODAY, date_depart=TODAY + timedelta(days=1), room=room,
+        )
+
+
+def test_reschedule_reservation_rejects_overlapping_room(hotel, room_type, room):
+    create_reservation(
+        hotel=hotel, room_type=room_type, date_arrivee=TODAY, date_depart=TODAY + timedelta(days=3),
+        client_nom='Occupant', room=room,
+    )
+    reservation = create_reservation(
+        hotel=hotel, room_type=room_type, date_arrivee=TODAY + timedelta(days=10),
+        date_depart=TODAY + timedelta(days=12), client_nom='Rakoto',
+    )
+    with pytest.raises(ReservationError):
+        reschedule_reservation(
+            reservation, date_arrivee=TODAY + timedelta(days=1), date_depart=TODAY + timedelta(days=2),
+            room=room,
+        )
+
+
+def test_reschedule_reservation_allows_back_to_back_same_day_turnover(hotel, room_type, room):
+    create_reservation(
+        hotel=hotel, room_type=room_type, date_arrivee=TODAY, date_depart=TODAY + timedelta(days=2),
+        client_nom='Occupant', room=room,
+    )
+    reservation = create_reservation(
+        hotel=hotel, room_type=room_type, date_arrivee=TODAY + timedelta(days=10),
+        date_depart=TODAY + timedelta(days=12), client_nom='Rakoto',
+    )
+    # Le nouvel arrivant prend la chambre le jour même du départ de l'occupant : pas un conflit.
+    reschedule_reservation(
+        reservation, date_arrivee=TODAY + timedelta(days=2), date_depart=TODAY + timedelta(days=4),
+        room=room,
+    )
+    reservation.refresh_from_db()
+    assert reservation.room_id == room.id
+
+
+def test_reschedule_sejour_dates_extends_departure(room, reception_user):
+    sejour = check_in_walkin(
+        hotel=room.hotel, room=room, client_nom='Client', date_depart_prevue=TODAY + timedelta(days=1),
+        user=reception_user,
+    )
+    reschedule_sejour_dates(sejour, date_depart_prevue=TODAY + timedelta(days=3))
+    sejour.refresh_from_db()
+    assert sejour.date_depart_prevue == TODAY + timedelta(days=3)
+
+
+def test_reschedule_sejour_dates_rejects_when_terminated(room, reception_user):
+    sejour = check_in_walkin(
+        hotel=room.hotel, room=room, client_nom='Client', date_depart_prevue=TODAY + timedelta(days=1),
+        user=reception_user,
+    )
+    check_out_sejour(sejour, reception_user)
+    with pytest.raises(ReservationError):
+        reschedule_sejour_dates(sejour, date_depart_prevue=TODAY + timedelta(days=3))
+
+
+def test_reschedule_sejour_dates_rejects_past_date(room, reception_user):
+    sejour = check_in_walkin(
+        hotel=room.hotel, room=room, client_nom='Client', date_depart_prevue=TODAY + timedelta(days=1),
+        user=reception_user,
+    )
+    with pytest.raises(ReservationError):
+        reschedule_sejour_dates(sejour, date_depart_prevue=TODAY - timedelta(days=1))
+
+
+def test_reschedule_sejour_dates_rejects_conflicting_room(hotel, room_type, room, reception_user):
+    sejour = check_in_walkin(
+        hotel=hotel, room=room, client_nom='Client', date_depart_prevue=TODAY + timedelta(days=1),
+        user=reception_user,
+    )
+    create_reservation(
+        hotel=hotel, room_type=room_type, date_arrivee=TODAY + timedelta(days=2),
+        date_depart=TODAY + timedelta(days=4), client_nom='Autre', room=room,
+    )
+    with pytest.raises(ReservationError):
+        reschedule_sejour_dates(sejour, date_depart_prevue=TODAY + timedelta(days=3))
+
+
+def test_reassign_sejour_room_moves_guest_and_checks_out_old_room(room, autre_room, reception_user):
+    from apps.housekeeping.models import HousekeepingTask
+
+    sejour = check_in_walkin(
+        hotel=room.hotel, room=room, client_nom='Client', date_depart_prevue=TODAY + timedelta(days=1),
+        user=reception_user,
+    )
+    reassign_sejour_room(sejour, autre_room, reception_user)
+
+    sejour.refresh_from_db()
+    room.refresh_from_db()
+    autre_room.refresh_from_db()
+    assert sejour.room_id == autre_room.id
+    assert room.occupation == Room.Occupation.VACANT
+    assert room.proprete == Room.Proprete.SALE
+    assert autre_room.occupation == Room.Occupation.OCCUPE
+    assert HousekeepingTask.objects.filter(room=room, type=HousekeepingTask.Type.BLANC).exists()
+
+
+def test_reassign_sejour_room_rejects_dirty_target_room(room, autre_room, reception_user):
+    sejour = check_in_walkin(
+        hotel=room.hotel, room=room, client_nom='Client', date_depart_prevue=TODAY + timedelta(days=1),
+        user=reception_user,
+    )
+    autre_room.proprete = Room.Proprete.SALE
+    autre_room.save()
+
+    with pytest.raises(RoomTransitionError):
+        reassign_sejour_room(sejour, autre_room, reception_user)
+
+    room.refresh_from_db()
+    assert room.occupation == Room.Occupation.OCCUPE  # ancienne chambre non touchée
+
+
+def test_reassign_sejour_room_rejects_same_room_noop(room, reception_user):
+    sejour = check_in_walkin(
+        hotel=room.hotel, room=room, client_nom='Client', date_depart_prevue=TODAY + timedelta(days=1),
+        user=reception_user,
+    )
+    with pytest.raises(ReservationError):
+        reassign_sejour_room(sejour, room, reception_user)
+
+
+def test_reassign_sejour_room_rejects_room_from_other_hotel(room, reception_user):
+    sejour = check_in_walkin(
+        hotel=room.hotel, room=room, client_nom='Client', date_depart_prevue=TODAY + timedelta(days=1),
+        user=reception_user,
+    )
+    autre_hotel = Hotel.objects.create(code=Hotel.Code.MAJUNGA, nom='Majunga', ville='Majunga')
+    autre_room_type = RoomType.objects.create(hotel=autre_hotel, code='STD', nom='Standard')
+    autre_room = Room.objects.create(hotel=autre_hotel, room_type=autre_room_type, numero='201')
+    with pytest.raises(ReservationError):
+        reassign_sejour_room(sejour, autre_room, reception_user)
+
+
+def test_reassign_sejour_room_rejects_overlapping_target(hotel, room_type, room, autre_room, reception_user):
+    sejour = check_in_walkin(
+        hotel=hotel, room=room, client_nom='Client', date_depart_prevue=TODAY + timedelta(days=2),
+        user=reception_user,
+    )
+    create_reservation(
+        hotel=hotel, room_type=room_type, date_arrivee=TODAY, date_depart=TODAY + timedelta(days=1),
+        client_nom='Autre', room=autre_room,
+    )
+    with pytest.raises(ReservationError):
+        reassign_sejour_room(sejour, autre_room, reception_user)
+
+
+def test_reservation_reschedule_action_via_api(hotel, room_type, room, autre_room, reception_user):
+    reservation = create_reservation(
+        hotel=hotel, room_type=room_type, date_arrivee=TODAY, date_depart=TODAY + timedelta(days=2),
+        client_nom='Rakoto', room=room,
+    )
+    client = APIClient()
+    client.force_authenticate(user=reception_user)
+
+    response = client.post(
+        f'/api/reservations/reservations/{reservation.id}/reschedule/',
+        {
+            'room': autre_room.id, 'date_arrivee': str(TODAY + timedelta(days=1)),
+            'date_depart': str(TODAY + timedelta(days=3)),
+        },
+        format='json',
+    )
+
+    assert response.status_code == 200
+    assert response.data['room'] == autre_room.id
+    assert response.data['date_arrivee'] == str(TODAY + timedelta(days=1))
+
+
+def test_reservation_reschedule_action_via_api_returns_400_on_conflict(
+    hotel, room_type, room, reception_user,
+):
+    create_reservation(
+        hotel=hotel, room_type=room_type, date_arrivee=TODAY, date_depart=TODAY + timedelta(days=3),
+        client_nom='Occupant', room=room,
+    )
+    reservation = create_reservation(
+        hotel=hotel, room_type=room_type, date_arrivee=TODAY + timedelta(days=10),
+        date_depart=TODAY + timedelta(days=12), client_nom='Rakoto',
+    )
+    client = APIClient()
+    client.force_authenticate(user=reception_user)
+
+    response = client.post(
+        f'/api/reservations/reservations/{reservation.id}/reschedule/',
+        {'room': room.id, 'date_arrivee': str(TODAY + timedelta(days=1)), 'date_depart': str(TODAY + timedelta(days=2))},
+        format='json',
+    )
+
+    assert response.status_code == 400
+
+
+def test_sejour_reschedule_action_via_api(room, reception_user):
+    sejour = check_in_walkin(
+        hotel=room.hotel, room=room, client_nom='Client', date_depart_prevue=TODAY + timedelta(days=1),
+        user=reception_user,
+    )
+    client = APIClient()
+    client.force_authenticate(user=reception_user)
+
+    response = client.post(
+        f'/api/reservations/sejours/{sejour.id}/reschedule/',
+        {'date_depart_prevue': str(TODAY + timedelta(days=4))},
+        format='json',
+    )
+
+    assert response.status_code == 200
+    assert response.data['date_depart_prevue'] == str(TODAY + timedelta(days=4))
+
+
+def test_sejour_reassign_room_action_via_api(room, autre_room, reception_user):
+    sejour = check_in_walkin(
+        hotel=room.hotel, room=room, client_nom='Client', date_depart_prevue=TODAY + timedelta(days=1),
+        user=reception_user,
+    )
+    client = APIClient()
+    client.force_authenticate(user=reception_user)
+
+    response = client.post(
+        f'/api/reservations/sejours/{sejour.id}/reassign-room/', {'room': autre_room.id}, format='json',
+    )
+
+    assert response.status_code == 200
+    assert response.data['room'] == autre_room.id
+
+
+def test_sejour_reassign_room_action_via_api_returns_400_when_target_dirty(
+    room, autre_room, reception_user,
+):
+    sejour = check_in_walkin(
+        hotel=room.hotel, room=room, client_nom='Client', date_depart_prevue=TODAY + timedelta(days=1),
+        user=reception_user,
+    )
+    autre_room.proprete = Room.Proprete.SALE
+    autre_room.save()
+    client = APIClient()
+    client.force_authenticate(user=reception_user)
+
+    response = client.post(
+        f'/api/reservations/sejours/{sejour.id}/reassign-room/', {'room': autre_room.id}, format='json',
+    )
+
+    assert response.status_code == 400
+
+
+def test_reservation_list_filters_by_date_window(hotel, room_type, reception_user):
+    create_reservation(
+        hotel=hotel, room_type=room_type, date_arrivee=TODAY, date_depart=TODAY + timedelta(days=1),
+        client_nom='Dans la fenêtre',
+    )
+    create_reservation(
+        hotel=hotel, room_type=room_type, date_arrivee=TODAY + timedelta(days=30),
+        date_depart=TODAY + timedelta(days=31), client_nom='Hors fenêtre',
+    )
+    client = APIClient()
+    client.force_authenticate(user=reception_user)
+
+    response = client.get(
+        f'/api/reservations/reservations/?hotel={hotel.id}'
+        f'&date_debut={TODAY}&date_fin={TODAY + timedelta(days=2)}'
+    )
+
+    assert response.status_code == 200
+    noms = {r['client_nom'] for r in response.data['results']}
+    assert noms == {'Dans la fenêtre'}
+
+
+def test_sejour_list_filters_by_date_window(hotel, room, autre_room, reception_user):
+    check_in_walkin(
+        hotel=hotel, room=room, client_nom='Dans la fenêtre',
+        date_depart_prevue=TODAY + timedelta(days=1), user=reception_user,
+    )
+    autre_sejour = check_in_walkin(
+        hotel=hotel, room=autre_room, client_nom='Hors fenêtre',
+        date_depart_prevue=TODAY + timedelta(days=1), user=reception_user,
+    )
+    # Recule artificiellement le séjour "hors fenêtre" pour qu'il ne chevauche pas la requête.
+    autre_sejour.date_depart_prevue = TODAY + timedelta(days=40)
+    autre_sejour.save()
+    Sejour.objects.filter(pk=autre_sejour.pk).update(
+        date_arrivee_reelle=timezone.make_aware(
+            datetime.combine(TODAY + timedelta(days=35), datetime.min.time())
+        )
+    )
+
+    client = APIClient()
+    client.force_authenticate(user=reception_user)
+
+    response = client.get(
+        f'/api/reservations/sejours/?hotel={hotel.id}'
+        f'&date_debut={TODAY}&date_fin={TODAY + timedelta(days=2)}'
+    )
+
+    assert response.status_code == 200
+    noms = {s['client_nom'] for s in response.data['results']}
+    assert noms == {'Dans la fenêtre'}
+
+
+def test_reservation_direct_patch_is_not_allowed(hotel, room_type, reception_user):
+    reservation = create_reservation(
+        hotel=hotel, room_type=room_type, date_arrivee=TODAY, date_depart=TODAY + timedelta(days=1),
+        client_nom='Rakoto',
+    )
+    client = APIClient()
+    client.force_authenticate(user=reception_user)
+
+    response = client.patch(
+        f'/api/reservations/reservations/{reservation.id}/', {'client_nom': 'Modifié'}, format='json',
+    )
+
+    assert response.status_code == 405

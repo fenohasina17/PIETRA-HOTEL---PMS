@@ -44,6 +44,57 @@ export function useCancelReservation() {
   })
 }
 
+export function useReservationsWindow(hotelId: number | null, dateDebut: string, dateFin: string) {
+  return useQuery({
+    queryKey: ['reservations', 'window', hotelId, dateDebut, dateFin],
+    queryFn: () =>
+      apiGetList<Reservation>(
+        `/reservations/reservations/?hotel=${hotelId}&date_debut=${dateDebut}&date_fin=${dateFin}`,
+      ),
+    enabled: hotelId !== null,
+  })
+}
+
+export function useSejoursWindow(hotelId: number | null, dateDebut: string, dateFin: string) {
+  return useQuery({
+    queryKey: ['sejours', 'window', hotelId, dateDebut, dateFin],
+    queryFn: () =>
+      apiGetList<Sejour>(
+        `/reservations/sejours/?hotel=${hotelId}&statut=EN_COURS&date_debut=${dateDebut}&date_fin=${dateFin}`,
+      ),
+    enabled: hotelId !== null,
+  })
+}
+
+export interface RescheduleReservationInput {
+  reservationId: number
+  room: number | null
+  date_arrivee: string
+  date_depart: string
+}
+
+export function useRescheduleReservation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ reservationId, room, date_arrivee, date_depart }: RescheduleReservationInput) =>
+      apiPost<Reservation>(`/reservations/reservations/${reservationId}/reschedule/`, {
+        room,
+        date_arrivee,
+        date_depart,
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['reservations'] }),
+  })
+}
+
+export function useRescheduleSejourDates() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ sejourId, date_depart_prevue }: { sejourId: number; date_depart_prevue: string }) =>
+      apiPost<Sejour>(`/reservations/sejours/${sejourId}/reschedule/`, { date_depart_prevue }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['sejours'] }),
+  })
+}
+
 function invalidateStayQueries(queryClient: ReturnType<typeof useQueryClient>) {
   queryClient.invalidateQueries({ queryKey: ['rooms'] })
   queryClient.invalidateQueries({ queryKey: ['reservations'] })
@@ -80,6 +131,15 @@ export function useCheckOutSejour() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (sejourId: number) => apiPost<Sejour>(`/reservations/sejours/${sejourId}/check-out/`),
+    onSuccess: () => invalidateStayQueries(queryClient),
+  })
+}
+
+export function useReassignSejourRoom() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ sejourId, room }: { sejourId: number; room: number }) =>
+      apiPost<Sejour>(`/reservations/sejours/${sejourId}/reassign-room/`, { room }),
     onSuccess: () => invalidateStayQueries(queryClient),
   })
 }
