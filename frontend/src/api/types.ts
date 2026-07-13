@@ -329,3 +329,25 @@ export interface Commande {
   lignes: LigneCommande[]
   total: string
 }
+
+export interface OccupationJour {
+  date: string
+  chambres_occupees: number
+  chambres_total: number
+  taux: number
+}
+
+export type CaParType = Partial<Record<LigneFolioType, string>>
+
+export interface ArriveesDeparts {
+  arrivees: Reservation[]
+  departs: Sejour[]
+}
+
+export interface DirectionRow {
+  hotel: number
+  hotel_nom: string
+  taux_occupation_moyen: number
+  ca_total: string
+  ca_par_type: CaParType
+}

@@ -7,6 +7,7 @@ import { ActivitesPage } from './features/activites/ActivitesPage'
 import { LoginPage } from './features/auth/LoginPage'
 import { BoutiquePage } from './features/boutique/BoutiquePage'
 import { CaissePage } from './features/caisse/CaissePage'
+import { DashboardPage } from './features/dashboard/DashboardPage'
 import { HousekeepingList } from './features/housekeeping/HousekeepingList'
 import { MaintenanceList } from './features/maintenance/MaintenanceList'
 import { ReservationsPage } from './features/reservations/ReservationsPage'
@@ -33,6 +34,7 @@ function App() {
                 <Route path="/vente-comptant" element={<VenteComptantPage />} />
                 <Route path="/restaurant" element={<RestaurantPage />} />
                 <Route path="/tarification" element={<TarificationPage />} />
+                <Route path="/tableau-de-bord" element={<DashboardPage />} />
                 <Route path="/housekeeping" element={<HousekeepingList />} />
                 <Route path="/maintenance" element={<MaintenanceList />} />
               </Route>

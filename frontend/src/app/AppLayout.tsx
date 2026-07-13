@@ -3,6 +3,7 @@ import { useAuth } from './AuthContext'
 import { useHotel } from './HotelContext'
 
 const NAV_ITEMS = [
+  { to: '/tableau-de-bord', label: 'Tableau de bord' },
   { to: '/rooms', label: 'Chambres' },
   { to: '/reservations', label: 'Réservations' },
   { to: '/caisse', label: 'Caisse' },
