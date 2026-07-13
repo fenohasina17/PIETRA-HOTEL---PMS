@@ -2,6 +2,8 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError } from '../../api/client'
 import { useHotel } from '../../app/HotelContext'
+import { Card } from '../../components/Card'
+import { PageHeader } from '../../components/PageHeader'
 import { useArticles, useCreateArticle, useReceiveStock } from './api'
 
 export function BoutiquePage() {
@@ -48,30 +50,31 @@ export function BoutiquePage() {
   if (isLoading) return <p className="text-slate-500">Chargement de la boutique…</p>
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
-      <div>
-        <h2 className="mb-4 text-lg font-semibold text-slate-800">Boutique</h2>
+    <div>
+      <PageHeader title="Boutique" subtitle="Catalogue et stock des articles en vente" />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
+        <Card>
         {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
         <table className="w-full border-collapse text-sm">
           <thead>
-            <tr className="border-b border-slate-200 text-left text-slate-500">
-              <th className="py-2">Article</th>
-              <th className="py-2">Prix</th>
-              <th className="py-2">Stock</th>
-              <th className="py-2">Réceptionner</th>
+            <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
+              <th className="px-3 py-2">Article</th>
+              <th className="px-3 py-2">Prix</th>
+              <th className="px-3 py-2">Stock</th>
+              <th className="px-3 py-2">Réceptionner</th>
             </tr>
           </thead>
           <tbody>
             {articles.map((article) => (
-              <tr key={article.id} className="border-b border-slate-100">
-                <td className="py-2">
+              <tr key={article.id} className="border-b border-slate-100 hover:bg-slate-50">
+                <td className="px-3 py-2">
                   {article.nom} <span className="text-xs text-slate-400">({article.code})</span>
                 </td>
-                <td className="py-2">{article.prix_vente}</td>
-                <td className="py-2">
+                <td className="px-3 py-2">{article.prix_vente}</td>
+                <td className="px-3 py-2">
                   {article.stock_actuel} {article.unite}
                 </td>
-                <td className="py-2">
+                <td className="px-3 py-2">
                   <div className="flex gap-2">
                     <input
                       className="w-20 rounded border border-slate-300 px-2 py-1 text-xs"
@@ -94,7 +97,7 @@ export function BoutiquePage() {
             ))}
             {articles.length === 0 && (
               <tr>
-                <td colSpan={4} className="py-4 text-center text-slate-400">
+                <td colSpan={4} className="px-3 py-4 text-center text-slate-400">
                   Aucun article.
                 </td>
               </tr>
@@ -104,13 +107,10 @@ export function BoutiquePage() {
         <p className="mt-3 text-xs text-slate-400">
           La vente d'un article se fait depuis le folio d'une chambre occupée.
         </p>
-      </div>
+        </Card>
 
-      <form
-        onSubmit={handleCreate}
-        className="h-fit space-y-3 rounded-lg border border-slate-200 bg-white p-4"
-      >
-        <h3 className="text-sm font-semibold text-slate-800">Nouvel article</h3>
+        <form onSubmit={handleCreate} className="h-fit">
+        <Card title="Nouvel article" className="space-y-3">
 
         <label className="block text-xs text-slate-500">Code</label>
         <input
@@ -143,7 +143,9 @@ export function BoutiquePage() {
         >
           Créer l'article
         </button>
-      </form>
+        </Card>
+        </form>
+      </div>
     </div>
   )
 }

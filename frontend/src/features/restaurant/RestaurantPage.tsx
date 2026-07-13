@@ -3,6 +3,8 @@ import type { FormEvent } from 'react'
 import { apiGetList, ApiError } from '../../api/client'
 import type { Folio, Sejour } from '../../api/types'
 import { useHotel } from '../../app/HotelContext'
+import { Card } from '../../components/Card'
+import { PageHeader } from '../../components/PageHeader'
 import { useOpenFolioComptant } from '../reservations/api'
 import { useRooms } from '../rooms/api'
 import {
@@ -113,28 +115,29 @@ export function RestaurantPage() {
   }
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
-      <div className="space-y-8">
+    <div>
+      <PageHeader title="Restaurant" subtitle="Commandes en salle, room service et clients de passage" />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
+      <div className="space-y-6">
         {error && <p className="text-sm text-red-600">{error}</p>}
 
-        <div>
-          <h2 className="mb-4 text-lg font-semibold text-slate-800">Commandes</h2>
+        <Card title="Commandes">
           <table className="w-full border-collapse text-sm">
             <thead>
-              <tr className="border-b border-slate-200 text-left text-slate-500">
-                <th className="py-2">Table</th>
-                <th className="py-2">Statut</th>
-                <th className="py-2">Total</th>
-                <th className="py-2" />
+              <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
+                <th className="px-3 py-2">Table</th>
+                <th className="px-3 py-2">Statut</th>
+                <th className="px-3 py-2">Total</th>
+                <th className="px-3 py-2" />
               </tr>
             </thead>
             <tbody>
               {commandes.map((commande) => (
-                <tr key={commande.id} className="border-b border-slate-100">
-                  <td className="py-2">{commande.table || `Commande #${commande.id}`}</td>
-                  <td className="py-2">{commande.statut}</td>
-                  <td className="py-2">{commande.total}</td>
-                  <td className="py-2 text-right">
+                <tr key={commande.id} className="border-b border-slate-100 hover:bg-slate-50">
+                  <td className="px-3 py-2">{commande.table || `Commande #${commande.id}`}</td>
+                  <td className="px-3 py-2">{commande.statut}</td>
+                  <td className="px-3 py-2">{commande.total}</td>
+                  <td className="px-3 py-2 text-right">
                     <button
                       onClick={() => setSelectedCommandeId(commande.id)}
                       className="rounded bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200"
@@ -146,20 +149,17 @@ export function RestaurantPage() {
               ))}
               {commandes.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="py-4 text-center text-slate-400">
+                  <td colSpan={4} className="px-3 py-4 text-center text-slate-400">
                     Aucune commande.
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
-        </div>
+        </Card>
 
         {selectedCommande && (
-          <div className="rounded-lg border border-slate-200 bg-white p-4">
-            <h3 className="mb-2 text-sm font-semibold text-slate-800">
-              {selectedCommande.table || `Commande #${selectedCommande.id}`}
-            </h3>
+          <Card title={selectedCommande.table || `Commande #${selectedCommande.id}`}>
             <ul className="mb-3 space-y-1 text-sm">
               {selectedCommande.lignes.map((ligne) => (
                 <li key={ligne.id} className="flex justify-between">
@@ -216,45 +216,41 @@ export function RestaurantPage() {
                 </button>
               </div>
             )}
-          </div>
+          </Card>
         )}
 
-        <div>
-          <h2 className="mb-4 text-lg font-semibold text-slate-800">Menu</h2>
+        <Card title="Menu">
           <table className="w-full border-collapse text-sm">
             <thead>
-              <tr className="border-b border-slate-200 text-left text-slate-500">
-                <th className="py-2">Nom</th>
-                <th className="py-2">Catégorie</th>
-                <th className="py-2">Prix</th>
+              <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
+                <th className="px-3 py-2">Nom</th>
+                <th className="px-3 py-2">Catégorie</th>
+                <th className="px-3 py-2">Prix</th>
               </tr>
             </thead>
             <tbody>
               {plats.map((p) => (
-                <tr key={p.id} className="border-b border-slate-100">
-                  <td className="py-2">{p.nom}</td>
-                  <td className="py-2">{p.categorie}</td>
-                  <td className="py-2">{p.prix}</td>
+                <tr key={p.id} className="border-b border-slate-100 hover:bg-slate-50">
+                  <td className="px-3 py-2">{p.nom}</td>
+                  <td className="px-3 py-2">{p.categorie}</td>
+                  <td className="px-3 py-2">{p.prix}</td>
                 </tr>
               ))}
               {plats.length === 0 && (
                 <tr>
-                  <td colSpan={3} className="py-4 text-center text-slate-400">
+                  <td colSpan={3} className="px-3 py-4 text-center text-slate-400">
                     Aucun plat.
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
-        </div>
+        </Card>
       </div>
 
       <div className="space-y-6">
-        <form
-          onSubmit={handleOuvrirCommande}
-          className="space-y-3 rounded-lg border border-slate-200 bg-white p-4"
-        >
-          <h3 className="text-sm font-semibold text-slate-800">Nouvelle commande</h3>
+        <form onSubmit={handleOuvrirCommande}>
+        <Card title="Nouvelle commande" className="space-y-3">
 
           <div className="flex gap-3 text-xs text-slate-600">
             <label className="flex items-center gap-1">
@@ -314,13 +310,11 @@ export function RestaurantPage() {
           >
             Ouvrir la commande
           </button>
+        </Card>
         </form>
 
-        <form
-          onSubmit={handleCreatePlat}
-          className="space-y-3 rounded-lg border border-slate-200 bg-white p-4"
-        >
-          <h3 className="text-sm font-semibold text-slate-800">Nouveau plat</h3>
+        <form onSubmit={handleCreatePlat}>
+        <Card title="Nouveau plat" className="space-y-3">
 
           <label className="block text-xs text-slate-500">Nom</label>
           <input
@@ -358,7 +352,9 @@ export function RestaurantPage() {
           >
             Créer le plat
           </button>
+        </Card>
         </form>
+      </div>
       </div>
     </div>
   )

@@ -2,6 +2,8 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError } from '../../api/client'
 import { useHotel } from '../../app/HotelContext'
+import { Card } from '../../components/Card'
+import { PageHeader } from '../../components/PageHeader'
 import { useRoomTypes } from '../rooms/api'
 import { useCreateSaison, useDefinirTarif, useSaisons, useSupprimerTarif } from './api'
 
@@ -57,41 +59,44 @@ export function TarificationPage() {
   if (isLoading) return <p className="text-slate-500">Chargement de la tarification…</p>
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
-      <div>
-        <h2 className="mb-4 text-lg font-semibold text-slate-800">Tarification saisonnière</h2>
+    <div>
+      <PageHeader title="Tarification saisonnière" subtitle="Prix de base et surcouches par saison" />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
+        <div className="space-y-4">
         {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
 
-        <table className="mb-6 w-full border-collapse text-sm">
+        <Card title="Prix de base par type de chambre">
+        <table className="w-full border-collapse text-sm">
           <thead>
-            <tr className="border-b border-slate-200 text-left text-slate-500">
-              <th className="py-2">Type de chambre</th>
-              <th className="py-2">Prix de base / nuit</th>
+            <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
+              <th className="px-3 py-2">Type de chambre</th>
+              <th className="px-3 py-2">Prix de base / nuit</th>
             </tr>
           </thead>
           <tbody>
             {roomTypes.map((rt) => (
-              <tr key={rt.id} className="border-b border-slate-100">
-                <td className="py-2">{rt.nom}</td>
-                <td className="py-2">{rt.prix_nuit}</td>
+              <tr key={rt.id} className="border-b border-slate-100 hover:bg-slate-50">
+                <td className="px-3 py-2">{rt.nom}</td>
+                <td className="px-3 py-2">{rt.prix_nuit}</td>
               </tr>
             ))}
           </tbody>
         </table>
+        </Card>
 
         <div className="space-y-4">
           {saisons.map((saison) => (
-            <div key={saison.id} className="rounded-lg border border-slate-200 bg-white p-4">
-              <div className="mb-2 flex items-baseline justify-between">
-                <h3 className="text-sm font-semibold text-slate-800">{saison.nom}</h3>
-                <span className="text-xs text-slate-400">
-                  {saison.date_debut} → {saison.date_fin}
-                </span>
-              </div>
+            <Card
+              key={saison.id}
+              title={saison.nom}
+            >
+              <p className="-mt-2 mb-3 text-xs text-slate-400">
+                {saison.date_debut} → {saison.date_fin}
+              </p>
 
               <table className="w-full border-collapse text-sm">
                 <thead>
-                  <tr className="text-left text-slate-500">
+                  <tr className="text-left text-xs font-medium uppercase tracking-wide text-slate-500">
                     <th className="py-1">Type de chambre</th>
                     <th className="py-1">Prix / nuit</th>
                     <th className="py-1" />
@@ -163,17 +168,14 @@ export function TarificationPage() {
                   Définir
                 </button>
               </div>
-            </div>
+            </Card>
           ))}
           {saisons.length === 0 && <p className="text-sm text-slate-400">Aucune saison définie.</p>}
         </div>
-      </div>
+        </div>
 
-      <form
-        onSubmit={handleCreateSaison}
-        className="h-fit space-y-3 rounded-lg border border-slate-200 bg-white p-4"
-      >
-        <h3 className="text-sm font-semibold text-slate-800">Nouvelle saison</h3>
+        <form onSubmit={handleCreateSaison} className="h-fit">
+        <Card title="Nouvelle saison" className="space-y-3">
 
         <label className="block text-xs text-slate-500">Nom</label>
         <input
@@ -208,7 +210,9 @@ export function TarificationPage() {
         >
           Créer la saison
         </button>
-      </form>
+        </Card>
+        </form>
+      </div>
     </div>
   )
 }

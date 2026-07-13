@@ -34,9 +34,14 @@ export function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-slate-50">
       <form
         onSubmit={(event) => void handleSubmit(event)}
-        className="w-80 rounded-lg border border-slate-200 bg-white p-8 shadow-sm"
+        className="w-80 rounded-xl border border-slate-200 bg-white p-8 shadow-md"
       >
-        <h1 className="mb-6 text-center text-lg font-semibold text-slate-800">PIETRA HOTEL</h1>
+        <div className="mb-6 flex flex-col items-center gap-2">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-600 text-base font-bold text-white">
+            P
+          </div>
+          <h1 className="text-lg font-semibold text-slate-800">Pietra Hotel</h1>
+        </div>
         <label className="mb-1 block text-sm text-slate-600" htmlFor="username">
           Identifiant
         </label>

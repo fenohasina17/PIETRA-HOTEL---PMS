@@ -2,6 +2,8 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError } from '../../api/client'
 import { useHotel } from '../../app/HotelContext'
+import { Card } from '../../components/Card'
+import { PageHeader } from '../../components/PageHeader'
 import { useRoomTypes } from '../rooms/api'
 import { useCreateReservation } from './api'
 import { ReservationsCalendar } from './ReservationsCalendar'
@@ -52,18 +54,16 @@ export function ReservationsPage() {
   }
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
-      <div>
-        <h2 className="mb-4 text-lg font-semibold text-slate-800">Réservations</h2>
-        {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
-        <ReservationsCalendar />
-      </div>
+    <div>
+      <PageHeader title="Réservations" subtitle="Calendrier des séjours et réservations à venir" />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
+        <div>
+          {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
+          <ReservationsCalendar />
+        </div>
 
-      <form
-        onSubmit={(event) => void handleSubmit(event)}
-        className="h-fit space-y-3 rounded-lg border border-slate-200 bg-white p-4"
-      >
-        <h3 className="text-sm font-semibold text-slate-800">Nouvelle réservation</h3>
+        <form onSubmit={(event) => void handleSubmit(event)} className="h-fit">
+        <Card title="Nouvelle réservation" className="space-y-3">
 
         <label className="block text-xs text-slate-500">Client</label>
         <input
@@ -134,7 +134,9 @@ export function ReservationsPage() {
         >
           Créer la réservation
         </button>
-      </form>
+        </Card>
+        </form>
+      </div>
     </div>
   )
 }

@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { ApiError } from '../../api/client'
 import type { SessionCaisse } from '../../api/types'
 import { useHotel } from '../../app/HotelContext'
+import { Card } from '../../components/Card'
+import { PageHeader } from '../../components/PageHeader'
 import { useCloseSession, useMySessionCaisse, useOpenSession } from './api'
 
 const MODE_LABEL: Record<string, string> = {
@@ -53,11 +55,11 @@ export function CaissePage() {
 
   return (
     <div className="max-w-md">
-      <h2 className="mb-4 text-lg font-semibold text-slate-800">Caisse</h2>
+      <PageHeader title="Caisse" subtitle="Session de caisse et encaissements" />
       {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
 
       {!session && (
-        <div className="rounded-lg border border-slate-200 bg-white p-4">
+        <Card>
           <p className="mb-3 text-sm text-slate-600">Aucune session de caisse ouverte.</p>
           <label className="block text-xs text-slate-500">Fond de caisse à l'ouverture</label>
           <input
@@ -88,11 +90,11 @@ export function CaissePage() {
               </div>
             </div>
           )}
-        </div>
+        </Card>
       )}
 
       {session && (
-        <div className="rounded-lg border border-slate-200 bg-white p-4">
+        <Card>
           <div className="mb-3 space-y-1 text-sm">
             <div className="flex justify-between">
               <span className="text-slate-500">Fond d'ouverture</span>
@@ -134,7 +136,7 @@ export function CaissePage() {
           >
             Clôturer la caisse
           </button>
-        </div>
+        </Card>
       )}
     </div>
   )

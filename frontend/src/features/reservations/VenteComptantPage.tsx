@@ -2,6 +2,8 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError } from '../../api/client'
 import { useHotel } from '../../app/HotelContext'
+import { Card } from '../../components/Card'
+import { PageHeader } from '../../components/PageHeader'
 import { FolioBody } from './FolioBody'
 import { useCloturerFolioComptant, useFoliosComptant, useOpenFolioComptant } from './api'
 
@@ -45,28 +47,30 @@ export function VenteComptantPage() {
   if (isLoading) return <p className="text-slate-500">Chargement des ventes comptant…</p>
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
-      <div>
-        <h2 className="mb-4 text-lg font-semibold text-slate-800">Ventes comptant</h2>
+    <div>
+      <PageHeader title="Vente comptant" subtitle="Ventes hors séjour pour un client de passage" />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
+        <div className="space-y-6">
         {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
+        <Card>
         <table className="w-full border-collapse text-sm">
           <thead>
-            <tr className="border-b border-slate-200 text-left text-slate-500">
-              <th className="py-2">Client</th>
-              <th className="py-2">Ouverte à</th>
-              <th className="py-2">Statut</th>
-              <th className="py-2">Solde</th>
-              <th className="py-2" />
+            <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
+              <th className="px-3 py-2">Client</th>
+              <th className="px-3 py-2">Ouverte à</th>
+              <th className="px-3 py-2">Statut</th>
+              <th className="px-3 py-2">Solde</th>
+              <th className="px-3 py-2" />
             </tr>
           </thead>
           <tbody>
             {folios.map((folio) => (
-              <tr key={folio.id} className="border-b border-slate-100">
-                <td className="py-2">{folio.client_nom || `Folio #${folio.id}`}</td>
-                <td className="py-2">{new Date(folio.ouvert_at).toLocaleString()}</td>
-                <td className="py-2">{folio.statut}</td>
-                <td className="py-2">{folio.solde}</td>
-                <td className="py-2 text-right">
+              <tr key={folio.id} className="border-b border-slate-100 hover:bg-slate-50">
+                <td className="px-3 py-2">{folio.client_nom || `Folio #${folio.id}`}</td>
+                <td className="px-3 py-2">{new Date(folio.ouvert_at).toLocaleString()}</td>
+                <td className="px-3 py-2">{folio.statut}</td>
+                <td className="px-3 py-2">{folio.solde}</td>
+                <td className="px-3 py-2 text-right">
                   <button
                     onClick={() => setSelectedId(folio.id)}
                     className="rounded bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200"
@@ -78,13 +82,14 @@ export function VenteComptantPage() {
             ))}
             {folios.length === 0 && (
               <tr>
-                <td colSpan={5} className="py-4 text-center text-slate-400">
+                <td colSpan={5} className="px-3 py-4 text-center text-slate-400">
                   Aucune vente comptant.
                 </td>
               </tr>
             )}
           </tbody>
         </table>
+        </Card>
 
         {selected && (
           <FolioBody
@@ -101,13 +106,10 @@ export function VenteComptantPage() {
             }
           />
         )}
-      </div>
+        </div>
 
-      <form
-        onSubmit={handleOpen}
-        className="h-fit space-y-3 rounded-lg border border-slate-200 bg-white p-4"
-      >
-        <h3 className="text-sm font-semibold text-slate-800">Nouvelle vente</h3>
+        <form onSubmit={handleOpen} className="h-fit">
+        <Card title="Nouvelle vente" className="space-y-3">
 
         <label className="block text-xs text-slate-500">Nom du client (facultatif)</label>
         <input
@@ -124,7 +126,9 @@ export function VenteComptantPage() {
         >
           Ouvrir la vente
         </button>
-      </form>
+        </Card>
+        </form>
+      </div>
     </div>
   )
 }

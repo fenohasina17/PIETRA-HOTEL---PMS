@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import { ApiError } from '../../api/client'
 import { useAuth } from '../../app/AuthContext'
 import { useHotel } from '../../app/HotelContext'
+import { Card } from '../../components/Card'
+import { PageHeader } from '../../components/PageHeader'
 import { useRooms } from '../rooms/api'
 import { useAssignTask, useHousekeepingTasks, useValidateTask } from './api'
 
@@ -44,28 +46,29 @@ export function HousekeepingList() {
 
   return (
     <div>
-      <h2 className="mb-4 text-lg font-semibold text-slate-800">Tâches de ménage</h2>
+      <PageHeader title="Ménage" subtitle="Tâches de ménage à assigner et valider" />
       {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
+      <Card>
       <table className="w-full border-collapse text-sm">
         <thead>
-          <tr className="border-b border-slate-200 text-left text-slate-500">
-            <th className="py-2">Chambre</th>
-            <th className="py-2">Date</th>
-            <th className="py-2">Type</th>
-            <th className="py-2">Statut</th>
-            <th className="py-2">Durée est.</th>
-            <th className="py-2" />
+          <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
+            <th className="px-3 py-2">Chambre</th>
+            <th className="px-3 py-2">Date</th>
+            <th className="px-3 py-2">Type</th>
+            <th className="px-3 py-2">Statut</th>
+            <th className="px-3 py-2">Durée est.</th>
+            <th className="px-3 py-2" />
           </tr>
         </thead>
         <tbody>
           {tasks.map((task) => (
-            <tr key={task.id} className="border-b border-slate-100">
-              <td className="py-2">{roomByid.get(task.room)?.numero ?? task.room}</td>
-              <td className="py-2">{task.date}</td>
-              <td className="py-2">{TYPE_LABEL[task.type]}</td>
-              <td className="py-2">{STATUT_LABEL[task.statut]}</td>
-              <td className="py-2">{task.duree_estimee_min} min</td>
-              <td className="py-2 text-right">
+            <tr key={task.id} className="border-b border-slate-100 hover:bg-slate-50">
+              <td className="px-3 py-2">{roomByid.get(task.room)?.numero ?? task.room}</td>
+              <td className="px-3 py-2">{task.date}</td>
+              <td className="px-3 py-2">{TYPE_LABEL[task.type]}</td>
+              <td className="px-3 py-2">{STATUT_LABEL[task.statut]}</td>
+              <td className="px-3 py-2">{task.duree_estimee_min} min</td>
+              <td className="px-3 py-2 text-right">
                 {canManage && task.statut === 'A_FAIRE' && (
                   <button
                     onClick={() => void runAction(() => assign.mutateAsync({ taskId: task.id }))}
@@ -89,13 +92,14 @@ export function HousekeepingList() {
           ))}
           {tasks.length === 0 && (
             <tr>
-              <td colSpan={6} className="py-4 text-center text-slate-400">
+              <td colSpan={6} className="px-3 py-4 text-center text-slate-400">
                 Aucune tâche de ménage.
               </td>
             </tr>
           )}
         </tbody>
       </table>
+      </Card>
     </div>
   )
 }

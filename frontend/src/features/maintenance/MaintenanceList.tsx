@@ -3,6 +3,8 @@ import type { FormEvent } from 'react'
 import { ApiError } from '../../api/client'
 import type { TicketCategorie, TicketPriorite } from '../../api/types'
 import { useHotel } from '../../app/HotelContext'
+import { Card } from '../../components/Card'
+import { PageHeader } from '../../components/PageHeader'
 import { useRooms } from '../rooms/api'
 import { useCloseTicket, useCreateTicket, useMaintenanceTickets } from './api'
 
@@ -58,32 +60,33 @@ export function MaintenanceList() {
   if (isLoading) return <p className="text-slate-500">Chargement des tickets de maintenance…</p>
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
-      <div>
-        <h2 className="mb-4 text-lg font-semibold text-slate-800">Tickets de maintenance</h2>
+    <div>
+      <PageHeader title="Maintenance" subtitle="Tickets de maintenance et interventions" />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
+        <Card>
         {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
         <table className="w-full border-collapse text-sm">
           <thead>
-            <tr className="border-b border-slate-200 text-left text-slate-500">
-              <th className="py-2">Cible</th>
-              <th className="py-2">Catégorie</th>
-              <th className="py-2">Priorité</th>
-              <th className="py-2">Statut</th>
-              <th className="py-2">Bloque vente</th>
-              <th className="py-2" />
+            <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
+              <th className="px-3 py-2">Cible</th>
+              <th className="px-3 py-2">Catégorie</th>
+              <th className="px-3 py-2">Priorité</th>
+              <th className="px-3 py-2">Statut</th>
+              <th className="px-3 py-2">Bloque vente</th>
+              <th className="px-3 py-2" />
             </tr>
           </thead>
           <tbody>
             {tickets.map((ticket) => (
-              <tr key={ticket.id} className="border-b border-slate-100">
-                <td className="py-2">
+              <tr key={ticket.id} className="border-b border-slate-100 hover:bg-slate-50">
+                <td className="px-3 py-2">
                   {ticket.room ? `Ch. ${roomById.get(ticket.room)?.numero ?? ticket.room}` : ticket.zone || '—'}
                 </td>
-                <td className="py-2">{ticket.categorie}</td>
-                <td className="py-2">{ticket.priorite}</td>
-                <td className="py-2">{ticket.statut}</td>
-                <td className="py-2">{ticket.bloque_vente ? 'Oui' : 'Non'}</td>
-                <td className="py-2 text-right">
+                <td className="px-3 py-2">{ticket.categorie}</td>
+                <td className="px-3 py-2">{ticket.priorite}</td>
+                <td className="px-3 py-2">{ticket.statut}</td>
+                <td className="px-3 py-2">{ticket.bloque_vente ? 'Oui' : 'Non'}</td>
+                <td className="px-3 py-2 text-right">
                   {ticket.statut !== 'CLOS' && (
                     <button
                       onClick={() => void runAction(() => closeTicket.mutateAsync(ticket.id))}
@@ -98,20 +101,17 @@ export function MaintenanceList() {
             ))}
             {tickets.length === 0 && (
               <tr>
-                <td colSpan={6} className="py-4 text-center text-slate-400">
+                <td colSpan={6} className="px-3 py-4 text-center text-slate-400">
                   Aucun ticket de maintenance.
                 </td>
               </tr>
             )}
           </tbody>
         </table>
-      </div>
+        </Card>
 
-      <form
-        onSubmit={(event) => void handleSubmit(event)}
-        className="h-fit space-y-3 rounded-lg border border-slate-200 bg-white p-4"
-      >
-        <h3 className="text-sm font-semibold text-slate-800">Nouveau ticket</h3>
+        <form onSubmit={(event) => void handleSubmit(event)} className="h-fit">
+        <Card title="Nouveau ticket" className="space-y-3">
 
         <label className="block text-xs text-slate-500">Chambre (optionnel)</label>
         <select
@@ -185,7 +185,9 @@ export function MaintenanceList() {
         >
           Créer le ticket
         </button>
-      </form>
+        </Card>
+        </form>
+      </div>
     </div>
   )
 }

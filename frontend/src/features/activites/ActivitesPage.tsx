@@ -3,6 +3,8 @@ import type { FormEvent } from 'react'
 import { ApiError } from '../../api/client'
 import type { ActiviteType } from '../../api/types'
 import { useHotel } from '../../app/HotelContext'
+import { Card } from '../../components/Card'
+import { PageHeader } from '../../components/PageHeader'
 import {
   useAnnulerCreneau,
   useCreatePrestation,
@@ -82,94 +84,93 @@ export function ActivitesPage() {
   }
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
-      <div className="space-y-8">
+    <div>
+      <PageHeader title="Activités" subtitle="Piscine, salle de sport, spa, hammam, massage" />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
+      <div className="space-y-6">
         {error && <p className="text-sm text-red-600">{error}</p>}
 
-        <div>
-          <h2 className="mb-4 text-lg font-semibold text-slate-800">Prestations</h2>
+        <Card title="Prestations">
           <table className="w-full border-collapse text-sm">
             <thead>
-              <tr className="border-b border-slate-200 text-left text-slate-500">
-                <th className="py-2">Nom</th>
-                <th className="py-2">Type</th>
-                <th className="py-2">Prix</th>
-                <th className="py-2">Durée</th>
-                <th className="py-2">Créneau requis</th>
+              <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
+                <th className="px-3 py-2">Nom</th>
+                <th className="px-3 py-2">Type</th>
+                <th className="px-3 py-2">Prix</th>
+                <th className="px-3 py-2">Durée</th>
+                <th className="px-3 py-2">Créneau requis</th>
               </tr>
             </thead>
             <tbody>
               {prestations.map((p) => (
-                <tr key={p.id} className="border-b border-slate-100">
-                  <td className="py-2">{p.nom}</td>
-                  <td className="py-2">{p.type}</td>
-                  <td className="py-2">{p.prix}</td>
-                  <td className="py-2">{p.duree_minutes ? `${p.duree_minutes} min` : '—'}</td>
-                  <td className="py-2">{p.necessite_creneau ? 'Oui' : 'Non'}</td>
+                <tr key={p.id} className="border-b border-slate-100 hover:bg-slate-50">
+                  <td className="px-3 py-2">{p.nom}</td>
+                  <td className="px-3 py-2">{p.type}</td>
+                  <td className="px-3 py-2">{p.prix}</td>
+                  <td className="px-3 py-2">{p.duree_minutes ? `${p.duree_minutes} min` : '—'}</td>
+                  <td className="px-3 py-2">{p.necessite_creneau ? 'Oui' : 'Non'}</td>
                 </tr>
               ))}
               {prestations.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="py-4 text-center text-slate-400">
+                  <td colSpan={5} className="px-3 py-4 text-center text-slate-400">
                     Aucune prestation.
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
-        </div>
+        </Card>
 
-        <div>
-          <h2 className="mb-4 text-lg font-semibold text-slate-800">Ressources</h2>
+        <Card title="Ressources">
           <table className="w-full border-collapse text-sm">
             <thead>
-              <tr className="border-b border-slate-200 text-left text-slate-500">
-                <th className="py-2">Nom</th>
-                <th className="py-2">Type</th>
-                <th className="py-2">Capacité</th>
+              <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
+                <th className="px-3 py-2">Nom</th>
+                <th className="px-3 py-2">Type</th>
+                <th className="px-3 py-2">Capacité</th>
               </tr>
             </thead>
             <tbody>
               {ressources.map((r) => (
-                <tr key={r.id} className="border-b border-slate-100">
-                  <td className="py-2">{r.nom}</td>
-                  <td className="py-2">{r.type}</td>
-                  <td className="py-2">{r.capacite}</td>
+                <tr key={r.id} className="border-b border-slate-100 hover:bg-slate-50">
+                  <td className="px-3 py-2">{r.nom}</td>
+                  <td className="px-3 py-2">{r.type}</td>
+                  <td className="px-3 py-2">{r.capacite}</td>
                 </tr>
               ))}
               {ressources.length === 0 && (
                 <tr>
-                  <td colSpan={3} className="py-4 text-center text-slate-400">
+                  <td colSpan={3} className="px-3 py-4 text-center text-slate-400">
                     Aucune ressource.
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
-        </div>
+        </Card>
 
-        <div>
-          <h2 className="mb-4 text-lg font-semibold text-slate-800">Créneaux</h2>
+        <Card title="Créneaux">
           <table className="w-full border-collapse text-sm">
             <thead>
-              <tr className="border-b border-slate-200 text-left text-slate-500">
-                <th className="py-2">Ressource</th>
-                <th className="py-2">Prestation</th>
-                <th className="py-2">Début</th>
-                <th className="py-2">Fin</th>
-                <th className="py-2">Statut</th>
-                <th className="py-2" />
+              <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
+                <th className="px-3 py-2">Ressource</th>
+                <th className="px-3 py-2">Prestation</th>
+                <th className="px-3 py-2">Début</th>
+                <th className="px-3 py-2">Fin</th>
+                <th className="px-3 py-2">Statut</th>
+                <th className="px-3 py-2" />
               </tr>
             </thead>
             <tbody>
               {creneaux.map((c) => (
-                <tr key={c.id} className="border-b border-slate-100">
-                  <td className="py-2">{ressourceById.get(c.ressource)?.nom ?? c.ressource}</td>
-                  <td className="py-2">{prestationById.get(c.prestation)?.nom ?? c.prestation}</td>
-                  <td className="py-2">{new Date(c.debut).toLocaleString()}</td>
-                  <td className="py-2">{new Date(c.fin).toLocaleString()}</td>
-                  <td className="py-2">{c.statut}</td>
-                  <td className="py-2 text-right">
+                <tr key={c.id} className="border-b border-slate-100 hover:bg-slate-50">
+                  <td className="px-3 py-2">{ressourceById.get(c.ressource)?.nom ?? c.ressource}</td>
+                  <td className="px-3 py-2">{prestationById.get(c.prestation)?.nom ?? c.prestation}</td>
+                  <td className="px-3 py-2">{new Date(c.debut).toLocaleString()}</td>
+                  <td className="px-3 py-2">{new Date(c.fin).toLocaleString()}</td>
+                  <td className="px-3 py-2">{c.statut}</td>
+                  <td className="px-3 py-2 text-right">
                     {c.statut === 'CONFIRME' && (
                       <button
                         onClick={() => void runAction(() => annulerCreneau.mutateAsync(c.id))}
@@ -184,7 +185,7 @@ export function ActivitesPage() {
               ))}
               {creneaux.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="py-4 text-center text-slate-400">
+                  <td colSpan={6} className="px-3 py-4 text-center text-slate-400">
                     Aucun créneau.
                   </td>
                 </tr>
@@ -194,15 +195,12 @@ export function ActivitesPage() {
           <p className="mt-3 text-xs text-slate-400">
             La vente/réservation d'une prestation se fait depuis le folio d'une chambre occupée.
           </p>
-        </div>
+        </Card>
       </div>
 
       <div className="space-y-6">
-        <form
-          onSubmit={handleCreatePrestation}
-          className="space-y-3 rounded-lg border border-slate-200 bg-white p-4"
-        >
-          <h3 className="text-sm font-semibold text-slate-800">Nouvelle prestation</h3>
+        <form onSubmit={handleCreatePrestation}>
+        <Card title="Nouvelle prestation" className="space-y-3">
 
           <label className="block text-xs text-slate-500">Nom</label>
           <input
@@ -261,13 +259,11 @@ export function ActivitesPage() {
           >
             Créer la prestation
           </button>
+        </Card>
         </form>
 
-        <form
-          onSubmit={handleCreateRessource}
-          className="space-y-3 rounded-lg border border-slate-200 bg-white p-4"
-        >
-          <h3 className="text-sm font-semibold text-slate-800">Nouvelle ressource</h3>
+        <form onSubmit={handleCreateRessource}>
+        <Card title="Nouvelle ressource" className="space-y-3">
 
           <label className="block text-xs text-slate-500">Nom</label>
           <input
@@ -305,7 +301,9 @@ export function ActivitesPage() {
           >
             Créer la ressource
           </button>
+        </Card>
         </form>
+      </div>
       </div>
     </div>
   )

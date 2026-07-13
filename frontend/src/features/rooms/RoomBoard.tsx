@@ -3,6 +3,7 @@ import { ApiError } from '../../api/client'
 import type { Room } from '../../api/types'
 import { useAuth } from '../../app/AuthContext'
 import { useHotel } from '../../app/HotelContext'
+import { PageHeader } from '../../components/PageHeader'
 import { useCheckInReservation, useCheckInWalkin, useReservations } from '../reservations/api'
 import { FolioPanel } from '../reservations/FolioPanel'
 import { useInspectRoom, useRooms } from './api'
@@ -69,45 +70,47 @@ export function RoomBoard() {
   if (isLoading) return <p className="text-slate-500">Chargement des chambres…</p>
 
   return (
-    <div className="flex gap-6">
-      <div className="flex-1 space-y-6">
-        {byFloor.map(([etage, floorRooms]) => (
-          <div key={etage}>
-            <h2 className="mb-2 text-sm font-semibold text-slate-500">Étage {etage}</h2>
-            <div className="flex flex-wrap gap-3">
-              {floorRooms.map((room) => (
-                <button
-                  key={room.id}
-                  onClick={() => selectRoom(room.id)}
-                  className={`relative h-20 w-24 rounded-md border-2 text-left ${PROPRETE_BG[room.proprete]} ${OCCUPATION_BORDER[room.occupation]} ${
-                    selectedRoomId === room.id ? 'ring-2 ring-offset-1 ring-indigo-500' : ''
-                  }`}
-                >
-                  <span className="absolute left-2 top-1 text-sm font-semibold text-slate-800">
-                    {room.numero}
-                  </span>
-                  {room.disponibilite !== 'EN_SERVICE' && (
-                    <span
-                      title={DISPONIBILITE_LABEL[room.disponibilite]}
-                      className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-red-600"
-                    />
-                  )}
-                  <span className="absolute bottom-1 left-2 text-[11px] text-slate-500">
-                    {room.room_type_nom}
-                  </span>
-                </button>
-              ))}
+    <div>
+      <PageHeader title="Chambres" subtitle="Plan des chambres, ménage et check-in/check-out" />
+      <div className="flex gap-6">
+        <div className="flex-1 space-y-6">
+          {byFloor.map(([etage, floorRooms]) => (
+            <div key={etage}>
+              <h2 className="mb-2 text-sm font-semibold text-slate-500">Étage {etage}</h2>
+              <div className="flex flex-wrap gap-3">
+                {floorRooms.map((room) => (
+                  <button
+                    key={room.id}
+                    onClick={() => selectRoom(room.id)}
+                    className={`relative h-20 w-24 rounded-lg border-2 text-left shadow-sm transition-shadow hover:shadow-md ${PROPRETE_BG[room.proprete]} ${OCCUPATION_BORDER[room.occupation]} ${
+                      selectedRoomId === room.id ? 'ring-2 ring-offset-1 ring-indigo-500' : ''
+                    }`}
+                  >
+                    <span className="absolute left-2 top-1 text-sm font-semibold text-slate-800">
+                      {room.numero}
+                    </span>
+                    {room.disponibilite !== 'EN_SERVICE' && (
+                      <span
+                        title={DISPONIBILITE_LABEL[room.disponibilite]}
+                        className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-red-600"
+                      />
+                    )}
+                    <span className="absolute bottom-1 left-2 text-[11px] text-slate-500">
+                      {room.room_type_nom}
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-        ))}
-        {rooms.length === 0 && <p className="text-slate-500">Aucune chambre pour cet hôtel.</p>}
-      </div>
+          ))}
+          {rooms.length === 0 && <p className="text-slate-500">Aucune chambre pour cet hôtel.</p>}
+        </div>
 
-      {selectedRoom && (
-        <aside className="w-80 shrink-0 rounded-lg border border-slate-200 bg-white p-4">
-          <h3 className="mb-3 text-base font-semibold text-slate-800">
-            Chambre {selectedRoom.numero}
-          </h3>
+        {selectedRoom && (
+          <aside className="w-80 shrink-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <h3 className="mb-3 text-base font-semibold text-slate-800">
+              Chambre {selectedRoom.numero}
+            </h3>
           <dl className="mb-4 space-y-1 text-sm">
             <div className="flex justify-between">
               <dt className="text-slate-500">Type</dt>
@@ -262,8 +265,9 @@ export function RoomBoard() {
             (selectedRoom.occupation === 'OCCUPE' || selectedRoom.occupation === 'DEPART_PREVU') && (
               <FolioPanel roomId={selectedRoom.id} />
             )}
-        </aside>
-      )}
+          </aside>
+        )}
+      </div>
     </div>
   )
 }
