@@ -4,6 +4,7 @@ import type { Room } from '../../api/types'
 import { useAuth } from '../../app/AuthContext'
 import { useHotel } from '../../app/HotelContext'
 import { PageHeader } from '../../components/PageHeader'
+import { AssistanceRequestsPanel } from '../assistance/AssistanceRequestsPanel'
 import { useCheckInReservation, useCheckInWalkin, useReservations } from '../reservations/api'
 import { FolioPanel } from '../reservations/FolioPanel'
 import { useInspectRoom, useRooms } from './api'
@@ -263,7 +264,10 @@ export function RoomBoard() {
 
           {canReception &&
             (selectedRoom.occupation === 'OCCUPE' || selectedRoom.occupation === 'DEPART_PREVU') && (
-              <FolioPanel roomId={selectedRoom.id} />
+              <>
+                <FolioPanel roomId={selectedRoom.id} />
+                <AssistanceRequestsPanel roomId={selectedRoom.id} />
+              </>
             )}
           </aside>
         )}

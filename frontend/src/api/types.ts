@@ -351,3 +351,17 @@ export interface DirectionRow {
   ca_total: string
   ca_par_type: CaParType
 }
+
+export type AssistanceRequestStatut = 'A_FAIRE' | 'EN_COURS' | 'TERMINEE'
+
+export interface AssistanceRequest {
+  id: number
+  hotel: number
+  sejour: number
+  description: string
+  statut: AssistanceRequestStatut
+  cree_par: number | null
+  cree_at: string
+  debut_at: string | null
+  fin_at: string | null
+}
