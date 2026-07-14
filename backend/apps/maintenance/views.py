@@ -2,6 +2,7 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from apps.core.permissions import MaintenanceManagement, MaintenanceTicketAccess
 from apps.core.viewsets import HotelFilterMixin, HotelScopedViewSet
 
 from . import services
@@ -18,6 +19,7 @@ class MaintenanceTicketViewSet(HotelScopedViewSet):
         'hotel', 'room', 'declare_par', 'assigne_a'
     ).all()
     serializer_class = MaintenanceTicketSerializer
+    permission_classes = [MaintenanceTicketAccess]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -59,6 +61,7 @@ class MaintenanceTicketViewSet(HotelScopedViewSet):
 class InterventionViewSet(viewsets.ModelViewSet):
     queryset = Intervention.objects.select_related('ticket', 'technicien').all()
     serializer_class = InterventionSerializer
+    permission_classes = [MaintenanceManagement]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -74,3 +77,4 @@ class InterventionViewSet(viewsets.ModelViewSet):
 class PreventiveMaintenanceViewSet(HotelFilterMixin, HotelScopedViewSet):
     queryset = PreventiveMaintenance.objects.select_related('hotel', 'room').all()
     serializer_class = PreventiveMaintenanceSerializer
+    permission_classes = [MaintenanceManagement]

@@ -14,17 +14,23 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router-dom'
+import type { Role } from '../api/types'
 import { useAuth } from './AuthContext'
 import { useHotel } from './HotelContext'
 
-const NAV_ITEMS: { to: string; label: string; icon: LucideIcon }[] = [
-  { to: '/tableau-de-bord', label: 'Tableau de bord', icon: LayoutDashboard },
+// Pages dont l'API est verrouillée même en lecture (caisse/folios/rapports, Lot 12) : masquées
+// pour les rôles qui de toute façon recevraient un 403 sur le fetch de liste, pas juste un
+// bouton désactivé — sans ça la page serait accessible mais vide/cassée.
+const FINANCIAL_ROLES: Role[] = ['RECEPTION', 'ADMIN', 'DIRECTION']
+
+const NAV_ITEMS: { to: string; label: string; icon: LucideIcon; roles?: Role[] }[] = [
+  { to: '/tableau-de-bord', label: 'Tableau de bord', icon: LayoutDashboard, roles: FINANCIAL_ROLES },
   { to: '/rooms', label: 'Chambres', icon: BedDouble },
   { to: '/reservations', label: 'Réservations', icon: CalendarDays },
-  { to: '/caisse', label: 'Caisse', icon: Wallet },
+  { to: '/caisse', label: 'Caisse', icon: Wallet, roles: FINANCIAL_ROLES },
   { to: '/boutique', label: 'Boutique', icon: ShoppingBag },
   { to: '/activites', label: 'Activités', icon: Dumbbell },
-  { to: '/vente-comptant', label: 'Vente comptant', icon: Receipt },
+  { to: '/vente-comptant', label: 'Vente comptant', icon: Receipt, roles: FINANCIAL_ROLES },
   { to: '/restaurant', label: 'Restaurant', icon: Utensils },
   { to: '/tarification', label: 'Tarification', icon: Settings2 },
   { to: '/housekeeping', label: 'Ménage', icon: Sparkles },
@@ -34,6 +40,7 @@ const NAV_ITEMS: { to: string; label: string; icon: LucideIcon }[] = [
 export function AppLayout() {
   const { user, logout } = useAuth()
   const { hotels, currentHotelId, setCurrentHotelId, canSwitchHotel } = useHotel()
+  const visibleNavItems = NAV_ITEMS.filter((item) => !item.roles || (user && item.roles.includes(user.role)))
 
   return (
     <div className="flex min-h-screen bg-slate-50">
@@ -46,7 +53,7 @@ export function AppLayout() {
         </div>
 
         <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-4">
-          {NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon
             return (
               <NavLink

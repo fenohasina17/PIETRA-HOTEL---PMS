@@ -1,4 +1,5 @@
 import pytest
+from rest_framework.test import APIClient
 
 from apps.housekeeping.models import HousekeepingTask
 from apps.maintenance.models import MaintenanceTicket
@@ -66,3 +67,37 @@ def test_close_ticket_twice_raises(room, reception_user):
     close_ticket(ticket, reception_user)
     with pytest.raises(ValueError):
         close_ticket(ticket, reception_user)
+
+
+def test_create_ticket_action_open_to_any_authenticated_role(hotel, femme_de_chambre_user):
+    # N'importe qui signale une panne (rule 6) — pas réservé au technicien.
+    client = APIClient()
+    client.force_authenticate(user=femme_de_chambre_user)
+    response = client.post(
+        '/api/maintenance/tickets/',
+        {'hotel': hotel.id, 'categorie': MaintenanceTicket.Categorie.PLOMBERIE},
+        format='json',
+    )
+    assert response.status_code == 201
+
+
+def test_close_ticket_action_refused_for_reception(room, reception_user):
+    ticket = open_ticket(
+        hotel=room.hotel, declare_par=reception_user, categorie=MaintenanceTicket.Categorie.CLIM,
+        room=room,
+    )
+    client = APIClient()
+    client.force_authenticate(user=reception_user)
+    response = client.post(f'/api/maintenance/tickets/{ticket.id}/close/', {}, format='json')
+    assert response.status_code == 403
+
+
+def test_close_ticket_action_allowed_for_technicien(room, reception_user, technicien_user):
+    ticket = open_ticket(
+        hotel=room.hotel, declare_par=reception_user, categorie=MaintenanceTicket.Categorie.CLIM,
+        room=room,
+    )
+    client = APIClient()
+    client.force_authenticate(user=technicien_user)
+    response = client.post(f'/api/maintenance/tickets/{ticket.id}/close/', {}, format='json')
+    assert response.status_code == 200

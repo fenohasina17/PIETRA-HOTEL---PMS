@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError } from '../../api/client'
 import type { TicketCategorie, TicketPriorite } from '../../api/types'
+import { useAuth } from '../../app/AuthContext'
 import { useHotel } from '../../app/HotelContext'
 import { Card } from '../../components/Card'
 import { PageHeader } from '../../components/PageHeader'
@@ -10,8 +11,11 @@ import { useCloseTicket, useCreateTicket, useMaintenanceTickets } from './api'
 
 const CATEGORIES: TicketCategorie[] = ['PLOMBERIE', 'ELEC', 'CLIM', 'MOBILIER', 'INFORMATIQUE', 'AUTRE']
 const PRIORITES: TicketPriorite[] = ['BASSE', 'NORMALE', 'HAUTE', 'URGENTE']
+const CAN_CLOSE_TICKET = ['TECHNICIEN', 'ADMIN', 'DIRECTION']
 
 export function MaintenanceList() {
+  const { user } = useAuth()
+  const canClose = user ? CAN_CLOSE_TICKET.includes(user.role) : false
   const { currentHotelId } = useHotel()
   const { data: tickets = [], isLoading } = useMaintenanceTickets(currentHotelId)
   const { data: rooms = [] } = useRooms(currentHotelId)
@@ -87,7 +91,7 @@ export function MaintenanceList() {
                 <td className="px-3 py-2">{ticket.statut}</td>
                 <td className="px-3 py-2">{ticket.bloque_vente ? 'Oui' : 'Non'}</td>
                 <td className="px-3 py-2 text-right">
-                  {ticket.statut !== 'CLOS' && (
+                  {ticket.statut !== 'CLOS' && canClose && (
                     <button
                       onClick={() => void runAction(() => closeTicket.mutateAsync(ticket.id))}
                       disabled={closeTicket.isPending}

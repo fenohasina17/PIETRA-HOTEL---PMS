@@ -140,3 +140,36 @@ def test_ajouter_ligne_action_via_api_reflete_la_nouvelle_ligne(hotel, folio_sej
     assert len(response.data['lignes']) == 1
     assert response.data['lignes'][0]['quantite'] == 2
     assert Decimal(response.data['total']) == Decimal('50000')
+
+
+def test_plat_create_refused_for_reception(hotel, reception_user):
+    client = APIClient()
+    client.force_authenticate(user=reception_user)
+    response = client.post(
+        '/api/restaurant/plats/',
+        {'hotel': hotel.id, 'categorie': 'PLAT', 'nom': 'Poulet coco', 'prix': 25000},
+        format='json',
+    )
+    assert response.status_code == 403
+
+
+def test_plat_create_allowed_for_admin(hotel, admin_user):
+    client = APIClient()
+    client.force_authenticate(user=admin_user)
+    response = client.post(
+        '/api/restaurant/plats/',
+        {'hotel': hotel.id, 'categorie': 'PLAT', 'nom': 'Poulet coco', 'prix': 25000},
+        format='json',
+    )
+    assert response.status_code == 201
+
+
+def test_commande_create_refused_for_gouvernante(hotel, folio_sejour, gouvernante_user):
+    client = APIClient()
+    client.force_authenticate(user=gouvernante_user)
+    response = client.post(
+        '/api/restaurant/commandes/',
+        {'hotel': hotel.id, 'folio': folio_sejour.id, 'table': 'Table 3'},
+        format='json',
+    )
+    assert response.status_code == 403

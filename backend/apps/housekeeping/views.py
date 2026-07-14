@@ -4,6 +4,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.core.models import User
+from apps.core.permissions import HousekeepingManagement
 from apps.core.viewsets import HotelScopedViewSet
 from apps.rooms.services import RoomTransitionError
 
@@ -15,6 +16,7 @@ from .serializers import HousekeepingTaskSerializer
 class HousekeepingTaskViewSet(HotelScopedViewSet):
     queryset = HousekeepingTask.objects.select_related('room', 'assignee').all()
     serializer_class = HousekeepingTaskSerializer
+    permission_classes = [HousekeepingManagement]
 
     def get_queryset(self):
         qs = super().get_queryset()

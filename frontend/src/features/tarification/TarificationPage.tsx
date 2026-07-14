@@ -1,13 +1,18 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError } from '../../api/client'
+import { useAuth } from '../../app/AuthContext'
 import { useHotel } from '../../app/HotelContext'
 import { Card } from '../../components/Card'
 import { PageHeader } from '../../components/PageHeader'
 import { useRoomTypes } from '../rooms/api'
 import { useCreateSaison, useDefinirTarif, useSaisons, useSupprimerTarif } from './api'
 
+const CAN_MANAGE_CATALOG = ['ADMIN', 'DIRECTION']
+
 export function TarificationPage() {
+  const { user } = useAuth()
+  const canManage = user ? CAN_MANAGE_CATALOG.includes(user.role) : false
   const { currentHotelId } = useHotel()
   const { data: roomTypes = [] } = useRoomTypes(currentHotelId)
   const { data: saisons = [], isLoading } = useSaisons(currentHotelId)
@@ -108,16 +113,18 @@ export function TarificationPage() {
                       <td className="py-1">{tarif.room_type_nom}</td>
                       <td className="py-1">{tarif.prix_nuit}</td>
                       <td className="py-1 text-right">
-                        <button
-                          onClick={() =>
-                            void runAction(() =>
-                              supprimerTarif.mutateAsync({ saisonId: saison.id, tarifId: tarif.id }),
-                            )
-                          }
-                          className="text-xs text-red-600 hover:underline"
-                        >
-                          Retirer
-                        </button>
+                        {canManage && (
+                          <button
+                            onClick={() =>
+                              void runAction(() =>
+                                supprimerTarif.mutateAsync({ saisonId: saison.id, tarifId: tarif.id }),
+                              )
+                            }
+                            className="text-xs text-red-600 hover:underline"
+                          >
+                            Retirer
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -131,87 +138,91 @@ export function TarificationPage() {
                 </tbody>
               </table>
 
-              <div className="mt-3 flex gap-2">
-                <select
-                  className="flex-1 rounded border border-slate-300 px-2 py-1 text-xs"
-                  value={nouveauTarif[saison.id]?.roomType ?? ''}
-                  onChange={(e) =>
-                    setNouveauTarif((prev) => ({
-                      ...prev,
-                      [saison.id]: { roomType: e.target.value, prix: prev[saison.id]?.prix ?? '' },
-                    }))
-                  }
-                >
-                  <option value="">Type de chambre…</option>
-                  {roomTypes.map((rt) => (
-                    <option key={rt.id} value={rt.id}>
-                      {rt.nom}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  className="w-24 rounded border border-slate-300 px-2 py-1 text-xs"
-                  placeholder="Prix"
-                  value={nouveauTarif[saison.id]?.prix ?? ''}
-                  onChange={(e) =>
-                    setNouveauTarif((prev) => ({
-                      ...prev,
-                      [saison.id]: { roomType: prev[saison.id]?.roomType ?? '', prix: e.target.value },
-                    }))
-                  }
-                />
-                <button
-                  onClick={() => handleDefinirTarif(saison.id)}
-                  disabled={definirTarif.isPending}
-                  className="rounded bg-slate-700 px-2 py-1 text-xs font-medium text-white disabled:opacity-50"
-                >
-                  Définir
-                </button>
-              </div>
+              {canManage && (
+                <div className="mt-3 flex gap-2">
+                  <select
+                    className="flex-1 rounded border border-slate-300 px-2 py-1 text-xs"
+                    value={nouveauTarif[saison.id]?.roomType ?? ''}
+                    onChange={(e) =>
+                      setNouveauTarif((prev) => ({
+                        ...prev,
+                        [saison.id]: { roomType: e.target.value, prix: prev[saison.id]?.prix ?? '' },
+                      }))
+                    }
+                  >
+                    <option value="">Type de chambre…</option>
+                    {roomTypes.map((rt) => (
+                      <option key={rt.id} value={rt.id}>
+                        {rt.nom}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    className="w-24 rounded border border-slate-300 px-2 py-1 text-xs"
+                    placeholder="Prix"
+                    value={nouveauTarif[saison.id]?.prix ?? ''}
+                    onChange={(e) =>
+                      setNouveauTarif((prev) => ({
+                        ...prev,
+                        [saison.id]: { roomType: prev[saison.id]?.roomType ?? '', prix: e.target.value },
+                      }))
+                    }
+                  />
+                  <button
+                    onClick={() => handleDefinirTarif(saison.id)}
+                    disabled={definirTarif.isPending}
+                    className="rounded bg-slate-700 px-2 py-1 text-xs font-medium text-white disabled:opacity-50"
+                  >
+                    Définir
+                  </button>
+                </div>
+              )}
             </Card>
           ))}
           {saisons.length === 0 && <p className="text-sm text-slate-400">Aucune saison définie.</p>}
         </div>
         </div>
 
-        <form onSubmit={handleCreateSaison} className="h-fit">
-        <Card title="Nouvelle saison" className="space-y-3">
+        {canManage && (
+          <form onSubmit={handleCreateSaison} className="h-fit">
+          <Card title="Nouvelle saison" className="space-y-3">
 
-        <label className="block text-xs text-slate-500">Nom</label>
-        <input
-          className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
-          value={nom}
-          onChange={(e) => setNom(e.target.value)}
-          required
-        />
+          <label className="block text-xs text-slate-500">Nom</label>
+          <input
+            className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
+            value={nom}
+            onChange={(e) => setNom(e.target.value)}
+            required
+          />
 
-        <label className="block text-xs text-slate-500">Date de début</label>
-        <input
-          type="date"
-          className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
-          value={dateDebut}
-          onChange={(e) => setDateDebut(e.target.value)}
-          required
-        />
+          <label className="block text-xs text-slate-500">Date de début</label>
+          <input
+            type="date"
+            className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
+            value={dateDebut}
+            onChange={(e) => setDateDebut(e.target.value)}
+            required
+          />
 
-        <label className="block text-xs text-slate-500">Date de fin</label>
-        <input
-          type="date"
-          className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
-          value={dateFin}
-          onChange={(e) => setDateFin(e.target.value)}
-          required
-        />
+          <label className="block text-xs text-slate-500">Date de fin</label>
+          <input
+            type="date"
+            className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
+            value={dateFin}
+            onChange={(e) => setDateFin(e.target.value)}
+            required
+          />
 
-        <button
-          type="submit"
-          disabled={createSaison.isPending}
-          className="w-full rounded bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
-        >
-          Créer la saison
-        </button>
-        </Card>
-        </form>
+          <button
+            type="submit"
+            disabled={createSaison.isPending}
+            className="w-full rounded bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+          >
+            Créer la saison
+          </button>
+          </Card>
+          </form>
+        )}
       </div>
     </div>
   )

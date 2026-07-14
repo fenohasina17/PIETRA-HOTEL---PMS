@@ -3,6 +3,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.core.models import Hotel
+from apps.core.permissions import BackOfficeOnly, ReceptionOperations
 from apps.core.viewsets import HotelFilterMixin, HotelScopedViewSet
 from apps.reservations.models import Folio
 
@@ -15,6 +16,7 @@ from .services import RestaurantError
 class PlatViewSet(HotelFilterMixin, HotelScopedViewSet):
     queryset = Plat.objects.select_related('hotel').all()
     serializer_class = PlatSerializer
+    permission_classes = [BackOfficeOnly]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -27,6 +29,7 @@ class PlatViewSet(HotelFilterMixin, HotelScopedViewSet):
 class CommandeViewSet(HotelFilterMixin, HotelScopedViewSet):
     queryset = Commande.objects.select_related('hotel', 'folio').prefetch_related('lignes').all()
     serializer_class = CommandeSerializer
+    permission_classes = [ReceptionOperations]
 
     def get_queryset(self):
         qs = super().get_queryset()

@@ -4,6 +4,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.core.models import Hotel
+from apps.core.permissions import BackOfficeOnly, HousekeepingManagement, ReceptionOperations
 from apps.core.viewsets import HotelFilterMixin, HotelScopedViewSet
 
 from . import services
@@ -20,11 +21,21 @@ from .services import RoomTransitionError, TarificationError
 class RoomTypeViewSet(HotelFilterMixin, HotelScopedViewSet):
     queryset = RoomType.objects.select_related('hotel').all()
     serializer_class = RoomTypeSerializer
+    permission_classes = [BackOfficeOnly]
 
 
 class RoomViewSet(HotelFilterMixin, HotelScopedViewSet):
     queryset = Room.objects.select_related('hotel', 'room_type').all()
     serializer_class = RoomSerializer
+
+    def get_permissions(self):
+        if self.action in ('check_in', 'check_out'):
+            return [ReceptionOperations()]
+        if self.action == 'inspect':
+            return [HousekeepingManagement()]
+        # CRUD de l'inventaire de chambres (create/update/destroy) : configuration
+        # back-office, pas une action de guichet ou de ménage.
+        return [BackOfficeOnly()]
 
     @action(detail=True, methods=['post'], url_path='check-in')
     def check_in(self, request, pk=None):
@@ -55,6 +66,7 @@ class RoomViewSet(HotelFilterMixin, HotelScopedViewSet):
 class SaisonViewSet(HotelFilterMixin, HotelScopedViewSet):
     queryset = Saison.objects.select_related('hotel').prefetch_related('tarifs__room_type').all()
     serializer_class = SaisonSerializer
+    permission_classes = [BackOfficeOnly]
 
     def create(self, request, *args, **kwargs):
         hotel = Hotel.objects.filter(pk=request.data.get('hotel')).first()

@@ -1,12 +1,17 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError } from '../../api/client'
+import { useAuth } from '../../app/AuthContext'
 import { useHotel } from '../../app/HotelContext'
 import { Card } from '../../components/Card'
 import { PageHeader } from '../../components/PageHeader'
 import { useArticles, useCreateArticle, useReceiveStock } from './api'
 
+const CAN_MANAGE_CATALOG = ['ADMIN', 'DIRECTION']
+
 export function BoutiquePage() {
+  const { user } = useAuth()
+  const canManage = user ? CAN_MANAGE_CATALOG.includes(user.role) : false
   const { currentHotelId } = useHotel()
   const { data: articles = [], isLoading } = useArticles(currentHotelId, 'BOUTIQUE')
   const createArticle = useCreateArticle()
@@ -75,23 +80,27 @@ export function BoutiquePage() {
                   {article.stock_actuel} {article.unite}
                 </td>
                 <td className="px-3 py-2">
-                  <div className="flex gap-2">
-                    <input
-                      className="w-20 rounded border border-slate-300 px-2 py-1 text-xs"
-                      placeholder="Qté"
-                      value={receptions[article.id] ?? ''}
-                      onChange={(e) =>
-                        setReceptions((prev) => ({ ...prev, [article.id]: e.target.value }))
-                      }
-                    />
-                    <button
-                      onClick={() => handleReceive(article.id)}
-                      disabled={receiveStock.isPending || !receptions[article.id]}
-                      className="rounded bg-slate-700 px-2 py-1 text-xs font-medium text-white disabled:opacity-50"
-                    >
-                      +Stock
-                    </button>
-                  </div>
+                  {canManage ? (
+                    <div className="flex gap-2">
+                      <input
+                        className="w-20 rounded border border-slate-300 px-2 py-1 text-xs"
+                        placeholder="Qté"
+                        value={receptions[article.id] ?? ''}
+                        onChange={(e) =>
+                          setReceptions((prev) => ({ ...prev, [article.id]: e.target.value }))
+                        }
+                      />
+                      <button
+                        onClick={() => handleReceive(article.id)}
+                        disabled={receiveStock.isPending || !receptions[article.id]}
+                        className="rounded bg-slate-700 px-2 py-1 text-xs font-medium text-white disabled:opacity-50"
+                      >
+                        +Stock
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="text-xs text-slate-300">—</span>
+                  )}
                 </td>
               </tr>
             ))}
@@ -109,42 +118,44 @@ export function BoutiquePage() {
         </p>
         </Card>
 
-        <form onSubmit={handleCreate} className="h-fit">
-        <Card title="Nouvel article" className="space-y-3">
+        {canManage && (
+          <form onSubmit={handleCreate} className="h-fit">
+          <Card title="Nouvel article" className="space-y-3">
 
-        <label className="block text-xs text-slate-500">Code</label>
-        <input
-          className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          required
-        />
+          <label className="block text-xs text-slate-500">Code</label>
+          <input
+            className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            required
+          />
 
-        <label className="block text-xs text-slate-500">Nom</label>
-        <input
-          className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
-          value={nom}
-          onChange={(e) => setNom(e.target.value)}
-          required
-        />
+          <label className="block text-xs text-slate-500">Nom</label>
+          <input
+            className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
+            value={nom}
+            onChange={(e) => setNom(e.target.value)}
+            required
+          />
 
-        <label className="block text-xs text-slate-500">Prix de vente</label>
-        <input
-          className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
-          value={prixVente}
-          onChange={(e) => setPrixVente(e.target.value)}
-          required
-        />
+          <label className="block text-xs text-slate-500">Prix de vente</label>
+          <input
+            className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
+            value={prixVente}
+            onChange={(e) => setPrixVente(e.target.value)}
+            required
+          />
 
-        <button
-          type="submit"
-          disabled={createArticle.isPending}
-          className="w-full rounded bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
-        >
-          Créer l'article
-        </button>
-        </Card>
-        </form>
+          <button
+            type="submit"
+            disabled={createArticle.isPending}
+            className="w-full rounded bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+          >
+            Créer l'article
+          </button>
+          </Card>
+          </form>
+        )}
       </div>
     </div>
   )

@@ -3,6 +3,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 
 from .models import Hotel, HotelFeature
+from .permissions import BackOfficeOnly
 from .serializers import HotelFeatureSerializer, HotelSerializer, UserSerializer
 from .viewsets import HotelFilterMixin, HotelScopedViewSet
 
@@ -23,6 +24,7 @@ class HotelViewSet(viewsets.ReadOnlyModelViewSet):
 class HotelFeatureViewSet(HotelFilterMixin, HotelScopedViewSet):
     queryset = HotelFeature.objects.select_related('hotel').all()
     serializer_class = HotelFeatureSerializer
+    permission_classes = [BackOfficeOnly]
 
 
 class MeView(APIView):

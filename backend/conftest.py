@@ -26,3 +26,38 @@ def reception_user(hotel, django_user_model):
     return django_user_model.objects.create_user(
         username='reception', password='pass1234', hotel=hotel, role=Role.RECEPTION
     )
+
+
+@pytest.fixture
+def admin_user(django_user_model):
+    return django_user_model.objects.create_user(
+        username='admin', password='pass1234', hotel=None, role=Role.ADMIN
+    )
+
+
+@pytest.fixture
+def direction_user(django_user_model):
+    return django_user_model.objects.create_user(
+        username='direction', password='pass1234', hotel=None, role=Role.DIRECTION
+    )
+
+
+@pytest.fixture
+def gouvernante_user(hotel, django_user_model):
+    return django_user_model.objects.create_user(
+        username='gouvernante', password='pass1234', hotel=hotel, role=Role.GOUVERNANTE
+    )
+
+
+@pytest.fixture
+def femme_de_chambre_user(hotel, django_user_model):
+    return django_user_model.objects.create_user(
+        username='femme_de_chambre', password='pass1234', hotel=hotel, role=Role.FEMME_DE_CHAMBRE
+    )
+
+
+@pytest.fixture
+def technicien_user(hotel, django_user_model):
+    return django_user_model.objects.create_user(
+        username='technicien', password='pass1234', hotel=hotel, role=Role.TECHNICIEN
+    )

@@ -156,11 +156,13 @@ def test_supprimer_tarif_saisonnier_falls_back_to_base_price(hotel, room_type):
     assert get_prix_nuit(room_type, TODAY) == room_type.prix_nuit
 
 
-def test_create_saison_action_via_api(hotel, reception_user):
+def test_create_saison_action_via_api(hotel, admin_user):
     # Test au niveau vue (leçon des Lots 6/7) : create() est surchargé pour passer par le
-    # service create_saison(), pas juste par le ModelViewSet par défaut.
+    # service create_saison(), pas juste par le ModelViewSet par défaut. La tarification est
+    # une action back-office (Lot 12) — reception_user n'y a plus accès, on authentifie donc
+    # avec admin_user pour tester la logique métier, pas les permissions (couvertes ailleurs).
     client = APIClient()
-    client.force_authenticate(user=reception_user)
+    client.force_authenticate(user=admin_user)
     response = client.post(
         '/api/rooms/saisons/',
         {'hotel': hotel.id, 'nom': 'Haute saison', 'date_debut': str(TODAY), 'date_fin': str(TODAY)},
@@ -171,13 +173,14 @@ def test_create_saison_action_via_api(hotel, reception_user):
     assert response.data['tarifs'] == []
 
 
-def test_definir_tarif_action_via_api_reflete_le_nouveau_tarif(hotel, room_type, reception_user):
+def test_definir_tarif_action_via_api_reflete_le_nouveau_tarif(hotel, room_type, admin_user):
     # SaisonViewSet.queryset fait un prefetch_related('tarifs__room_type') : sans le
     # refresh_from_db() dans la vue, la réponse renverrait les tarifs mis en cache *avant*
     # l'appel (donc vide), comme pour le bug corrigé au Lot 7 sur CommandeViewSet.
+    # admin_user (pas reception_user) : la tarification est back-office depuis le Lot 12.
     saison = create_saison(hotel=hotel, nom='Haute saison', date_debut=TODAY, date_fin=TODAY)
     client = APIClient()
-    client.force_authenticate(user=reception_user)
+    client.force_authenticate(user=admin_user)
 
     response = client.post(
         f'/api/rooms/saisons/{saison.id}/definir-tarif/',
@@ -188,3 +191,64 @@ def test_definir_tarif_action_via_api_reflete_le_nouveau_tarif(hotel, room_type,
     assert response.status_code == 200
     assert len(response.data['tarifs']) == 1
     assert Decimal(response.data['tarifs'][0]['prix_nuit']) == Decimal('200000')
+
+
+def test_saison_create_refused_for_reception(hotel, reception_user):
+    client = APIClient()
+    client.force_authenticate(user=reception_user)
+    response = client.post(
+        '/api/rooms/saisons/',
+        {'hotel': hotel.id, 'nom': 'Haute saison', 'date_debut': str(TODAY), 'date_fin': str(TODAY)},
+        format='json',
+    )
+    assert response.status_code == 403
+
+
+def test_room_type_create_refused_for_gouvernante(hotel, gouvernante_user):
+    client = APIClient()
+    client.force_authenticate(user=gouvernante_user)
+    response = client.post(
+        '/api/rooms/room-types/',
+        {'hotel': hotel.id, 'code': 'DLX', 'nom': 'Deluxe', 'prix_nuit': 150000},
+        format='json',
+    )
+    assert response.status_code == 403
+
+
+def test_room_type_create_allowed_for_admin(hotel, admin_user):
+    client = APIClient()
+    client.force_authenticate(user=admin_user)
+    response = client.post(
+        '/api/rooms/room-types/',
+        {'hotel': hotel.id, 'code': 'DLX', 'nom': 'Deluxe', 'prix_nuit': 150000},
+        format='json',
+    )
+    assert response.status_code == 201
+
+
+def test_room_check_in_action_allowed_for_reception(room, reception_user):
+    client = APIClient()
+    client.force_authenticate(user=reception_user)
+    response = client.post(f'/api/rooms/rooms/{room.id}/check-in/', {}, format='json')
+    assert response.status_code == 200
+
+
+def test_room_check_in_action_refused_for_gouvernante(room, gouvernante_user):
+    client = APIClient()
+    client.force_authenticate(user=gouvernante_user)
+    response = client.post(f'/api/rooms/rooms/{room.id}/check-in/', {}, format='json')
+    assert response.status_code == 403
+
+
+def test_room_inspect_action_allowed_for_gouvernante(room, gouvernante_user):
+    client = APIClient()
+    client.force_authenticate(user=gouvernante_user)
+    response = client.post(f'/api/rooms/rooms/{room.id}/inspect/', {'approved': True}, format='json')
+    assert response.status_code == 200
+
+
+def test_room_inspect_action_refused_for_reception(room, reception_user):
+    client = APIClient()
+    client.force_authenticate(user=reception_user)
+    response = client.post(f'/api/rooms/rooms/{room.id}/inspect/', {'approved': True}, format='json')
+    assert response.status_code == 403

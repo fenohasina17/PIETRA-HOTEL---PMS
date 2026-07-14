@@ -2,6 +2,7 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from apps.core.permissions import BackOfficeOnly, ReceptionOperations
 from apps.core.viewsets import HotelFilterMixin, HotelScopedViewSet
 from apps.reservations.models import Folio
 from apps.reservations.services import ReservationError
@@ -15,6 +16,13 @@ from .services import BoutiqueError
 class ArticleViewSet(HotelFilterMixin, HotelScopedViewSet):
     queryset = Article.objects.select_related('hotel').all()
     serializer_class = ArticleSerializer
+
+    def get_permissions(self):
+        if self.action == 'sell':
+            return [ReceptionOperations()]
+        # receive/adjust (corrections de stock) restent back-office : un impact
+        # financier direct, pas une opération de guichet au quotidien.
+        return [BackOfficeOnly()]
 
     def get_queryset(self):
         qs = super().get_queryset()

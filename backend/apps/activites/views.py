@@ -4,6 +4,7 @@ from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from apps.core.permissions import BackOfficeOnly, ReceptionOperations
 from apps.core.viewsets import HotelFilterMixin, HotelScopedViewSet
 from apps.reservations.models import Folio
 
@@ -16,11 +17,17 @@ from .services import ActiviteError
 class RessourceViewSet(HotelFilterMixin, HotelScopedViewSet):
     queryset = Ressource.objects.select_related('hotel').all()
     serializer_class = RessourceSerializer
+    permission_classes = [BackOfficeOnly]
 
 
 class PrestationViewSet(HotelFilterMixin, HotelScopedViewSet):
     queryset = Prestation.objects.select_related('hotel').all()
     serializer_class = PrestationSerializer
+
+    def get_permissions(self):
+        if self.action == 'vendre':
+            return [ReceptionOperations()]
+        return [BackOfficeOnly()]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -53,6 +60,7 @@ class CreneauReservationViewSet(HotelFilterMixin, HotelScopedViewSet):
         'hotel', 'prestation', 'ressource', 'folio'
     ).all()
     serializer_class = CreneauReservationSerializer
+    permission_classes = [ReceptionOperations]
 
     def get_queryset(self):
         qs = super().get_queryset()

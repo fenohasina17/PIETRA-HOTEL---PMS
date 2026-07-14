@@ -3,6 +3,7 @@ from decimal import Decimal
 
 import pytest
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from apps.activites.models import CreneauReservation, Prestation, Ressource
 from apps.activites.services import ActiviteError, annuler_creneau, reserver_creneau, vendre_prestation
@@ -95,3 +96,46 @@ def test_annuler_creneau_twice_raises(prestation_massage, cabine, folio, recepti
     annuler_creneau(creneau, reception_user)
     with pytest.raises(ActiviteError):
         annuler_creneau(creneau, reception_user)
+
+
+def test_prestation_create_refused_for_reception(hotel, reception_user):
+    client = APIClient()
+    client.force_authenticate(user=reception_user)
+    response = client.post(
+        '/api/activites/prestations/',
+        {'hotel': hotel.id, 'type': 'PISCINE', 'nom': 'Entrée piscine', 'prix': 20000},
+        format='json',
+    )
+    assert response.status_code == 403
+
+
+def test_prestation_create_allowed_for_admin(hotel, admin_user):
+    client = APIClient()
+    client.force_authenticate(user=admin_user)
+    response = client.post(
+        '/api/activites/prestations/',
+        {'hotel': hotel.id, 'type': 'PISCINE', 'nom': 'Entrée piscine', 'prix': 20000},
+        format='json',
+    )
+    assert response.status_code == 201
+
+
+def test_prestation_vendre_action_allowed_for_reception(prestation_piscine, folio, reception_user):
+    client = APIClient()
+    client.force_authenticate(user=reception_user)
+    response = client.post(
+        f'/api/activites/prestations/{prestation_piscine.id}/vendre/',
+        {'folio': folio.id, 'quantite': 1}, format='json',
+    )
+    assert response.status_code == 200
+
+
+def test_ressource_create_refused_for_reception(hotel, reception_user):
+    client = APIClient()
+    client.force_authenticate(user=reception_user)
+    response = client.post(
+        '/api/activites/ressources/',
+        {'hotel': hotel.id, 'nom': 'Cabine 2', 'type': 'MASSAGE', 'capacite': 1},
+        format='json',
+    )
+    assert response.status_code == 403

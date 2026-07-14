@@ -3,6 +3,7 @@ from decimal import Decimal
 
 import pytest
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from apps.boutique.models import Article, MouvementStock
 from apps.boutique.services import BoutiqueError, adjust_stock, receive_stock, sell_article
@@ -73,3 +74,49 @@ def test_sell_article_accepts_price_override(article, room, reception_user):
     )
     ligne = sell_article(article, 1, sejour.folio, reception_user, prix_unitaire='4000')
     assert ligne.montant_unitaire == Decimal('4000')
+
+
+def test_article_create_refused_for_reception(hotel, reception_user):
+    client = APIClient()
+    client.force_authenticate(user=reception_user)
+    response = client.post(
+        '/api/boutique/articles/',
+        {'hotel': hotel.id, 'code': 'SODA', 'nom': 'Soda', 'prix_vente': 6000},
+        format='json',
+    )
+    assert response.status_code == 403
+
+
+def test_article_create_allowed_for_admin(hotel, admin_user):
+    client = APIClient()
+    client.force_authenticate(user=admin_user)
+    response = client.post(
+        '/api/boutique/articles/',
+        {'hotel': hotel.id, 'code': 'SODA', 'nom': 'Soda', 'prix_vente': 6000},
+        format='json',
+    )
+    assert response.status_code == 201
+
+
+def test_article_receive_action_refused_for_reception(article, reception_user):
+    client = APIClient()
+    client.force_authenticate(user=reception_user)
+    response = client.post(
+        f'/api/boutique/articles/{article.id}/receive/', {'quantite': 5}, format='json',
+    )
+    assert response.status_code == 403
+
+
+def test_article_sell_action_allowed_for_reception(article, room, reception_user):
+    receive_stock(article, 5, reception_user)
+    sejour = check_in_walkin(
+        hotel=room.hotel, room=room, client_nom='Client', date_depart_prevue=TODAY + timedelta(days=1),
+        user=reception_user,
+    )
+    client = APIClient()
+    client.force_authenticate(user=reception_user)
+    response = client.post(
+        f'/api/boutique/articles/{article.id}/sell/',
+        {'quantite': 1, 'folio': sejour.folio.id}, format='json',
+    )
+    assert response.status_code == 200

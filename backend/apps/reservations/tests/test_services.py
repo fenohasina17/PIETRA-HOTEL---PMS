@@ -639,3 +639,45 @@ def test_reservation_direct_patch_is_not_allowed(hotel, room_type, reception_use
     )
 
     assert response.status_code == 405
+
+
+def test_reservation_create_refused_for_gouvernante(hotel, room_type, gouvernante_user):
+    client = APIClient()
+    client.force_authenticate(user=gouvernante_user)
+    response = client.post(
+        '/api/reservations/reservations/',
+        {
+            'hotel': hotel.id, 'room_type': room_type.id, 'date_arrivee': str(TODAY),
+            'date_depart': str(TODAY + timedelta(days=1)), 'client_nom': 'Rakoto',
+        },
+        format='json',
+    )
+    assert response.status_code == 403
+
+
+def test_folio_list_refused_for_gouvernante_even_for_read(hotel, gouvernante_user):
+    client = APIClient()
+    client.force_authenticate(user=gouvernante_user)
+    response = client.get(f'/api/reservations/folios/?hotel={hotel.id}')
+    assert response.status_code == 403
+
+
+def test_folio_list_allowed_for_reception(hotel, reception_user):
+    client = APIClient()
+    client.force_authenticate(user=reception_user)
+    response = client.get(f'/api/reservations/folios/?hotel={hotel.id}')
+    assert response.status_code == 200
+
+
+def test_session_caisse_list_refused_for_technicien(hotel, technicien_user):
+    client = APIClient()
+    client.force_authenticate(user=technicien_user)
+    response = client.get(f'/api/reservations/sessions-caisse/?hotel={hotel.id}')
+    assert response.status_code == 403
+
+
+def test_session_caisse_list_allowed_for_admin(hotel, admin_user):
+    client = APIClient()
+    client.force_authenticate(user=admin_user)
+    response = client.get(f'/api/reservations/sessions-caisse/?hotel={hotel.id}')
+    assert response.status_code == 200

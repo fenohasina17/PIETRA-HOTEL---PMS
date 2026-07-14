@@ -6,6 +6,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.models import Hotel
+from apps.core.permissions import FinancialAccess
 from apps.reservations.serializers import ReservationSerializer, SejourSerializer
 
 from . import services
@@ -39,6 +40,8 @@ def _resolve_period(request, default_days=7):
 
 
 class OccupationView(APIView):
+    permission_classes = [FinancialAccess]
+
     def get(self, request):
         hotel = _resolve_hotel(request)
         date_debut, date_fin = _resolve_period(request)
@@ -52,6 +55,8 @@ class OccupationView(APIView):
 
 
 class ChiffreAffairesView(APIView):
+    permission_classes = [FinancialAccess]
+
     def get(self, request):
         hotel = _resolve_hotel(request)
         date_debut, date_fin = _resolve_period(request)
@@ -63,6 +68,8 @@ class ChiffreAffairesView(APIView):
 
 
 class ArriveesDepartsView(APIView):
+    permission_classes = [FinancialAccess]
+
     def get(self, request):
         hotel = _resolve_hotel(request)
         jour = parse_date(request.query_params.get('date', '')) or timezone.localdate()
@@ -77,6 +84,8 @@ class ArriveesDepartsView(APIView):
 
 
 class DirectionView(APIView):
+    permission_classes = [FinancialAccess]
+
     def get(self, request):
         date_debut, date_fin = _resolve_period(request)
         if date_fin < date_debut:

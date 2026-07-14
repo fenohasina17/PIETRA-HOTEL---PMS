@@ -5,7 +5,7 @@ import pytest
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.core.models import Hotel, Role
+from apps.core.models import Hotel
 from apps.reservations.models import LigneFolio
 from apps.reservations.services import (
     add_folio_line,
@@ -25,12 +25,7 @@ pytestmark = pytest.mark.django_db
 
 TODAY = timezone.localdate()
 
-
-@pytest.fixture
-def direction_user(django_user_model):
-    return django_user_model.objects.create_user(
-        username='direction', password='pass1234', hotel=None, role=Role.DIRECTION,
-    )
+# direction_user est maintenant un fixture partagé dans conftest.py (Lot 12).
 
 
 def test_taux_occupation_counts_ongoing_stay_but_not_departure_day(room, reception_user):
@@ -153,3 +148,17 @@ def test_direction_view_scopes_hotel_bound_user_to_their_own_hotel(hotel, room, 
 
     assert response.status_code == 200
     assert {row['hotel'] for row in response.data} == {hotel.id}
+
+
+def test_occupation_view_refused_for_gouvernante_even_for_read(hotel, gouvernante_user):
+    client = APIClient()
+    client.force_authenticate(user=gouvernante_user)
+    response = client.get(f'/api/reports/occupation/?hotel={hotel.id}&date_debut={TODAY}&date_fin={TODAY}')
+    assert response.status_code == 403
+
+
+def test_occupation_view_allowed_for_reception(hotel, reception_user):
+    client = APIClient()
+    client.force_authenticate(user=reception_user)
+    response = client.get(f'/api/reports/occupation/?hotel={hotel.id}&date_debut={TODAY}&date_fin={TODAY}')
+    assert response.status_code == 200

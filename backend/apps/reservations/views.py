@@ -4,6 +4,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.core.models import Hotel
+from apps.core.permissions import FinancialAccess, ReceptionOperations
 from apps.core.viewsets import HotelFilterMixin, HotelScopedViewSet
 from apps.rooms.models import Room
 from apps.rooms.services import RoomTransitionError
@@ -22,6 +23,7 @@ from .services import ReservationError
 class ReservationViewSet(HotelFilterMixin, HotelScopedViewSet):
     queryset = Reservation.objects.select_related('hotel', 'room_type', 'room').all()
     serializer_class = ReservationSerializer
+    permission_classes = [ReceptionOperations]
     # Sans cette restriction, un PATCH/PUT brut passerait par le serializer par défaut et
     # changerait room/date_arrivee/date_depart sans passer par reschedule_reservation, donc
     # sans aucune validation métier (chevauchement, type de chambre, hôtel...).
@@ -112,6 +114,7 @@ class ReservationViewSet(HotelFilterMixin, HotelScopedViewSet):
 class SejourViewSet(HotelFilterMixin, HotelScopedViewSet):
     queryset = Sejour.objects.select_related('hotel', 'room', 'reservation').all()
     serializer_class = SejourSerializer
+    permission_classes = [ReceptionOperations]
     http_method_names = ['get', 'post', 'head', 'options']
 
     def get_queryset(self):
@@ -192,6 +195,7 @@ class FolioViewSet(viewsets.ReadOnlyModelViewSet):
         Folio.objects.select_related('hotel', 'sejour').prefetch_related('lignes', 'paiements').all()
     )
     serializer_class = FolioSerializer
+    permission_classes = [FinancialAccess]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -263,6 +267,7 @@ class FolioViewSet(viewsets.ReadOnlyModelViewSet):
 class SessionCaisseViewSet(HotelFilterMixin, HotelScopedViewSet):
     queryset = SessionCaisse.objects.select_related('hotel', 'caissier').all()
     serializer_class = SessionCaisseSerializer
+    permission_classes = [FinancialAccess]
 
     def get_queryset(self):
         qs = super().get_queryset()
