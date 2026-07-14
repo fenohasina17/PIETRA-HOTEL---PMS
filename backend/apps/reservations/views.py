@@ -110,6 +110,12 @@ class ReservationViewSet(HotelFilterMixin, HotelScopedViewSet):
             return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(self.get_serializer(reservation).data)
 
+    @action(detail=True, methods=['post'])
+    def notes(self, request, pk=None):
+        reservation = self.get_object()
+        services.update_reservation_notes(reservation, notes=request.data.get('notes', ''))
+        return Response(self.get_serializer(reservation).data)
+
 
 class SejourViewSet(HotelFilterMixin, HotelScopedViewSet):
     queryset = Sejour.objects.select_related('hotel', 'room', 'reservation').all()
@@ -187,6 +193,12 @@ class SejourViewSet(HotelFilterMixin, HotelScopedViewSet):
             services.reassign_sejour_room(sejour, new_room, request.user)
         except (ReservationError, RoomTransitionError) as exc:
             return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(self.get_serializer(sejour).data)
+
+    @action(detail=True, methods=['post'])
+    def notes(self, request, pk=None):
+        sejour = self.get_object()
+        services.update_sejour_notes(sejour, notes=request.data.get('notes', ''))
         return Response(self.get_serializer(sejour).data)
 
 

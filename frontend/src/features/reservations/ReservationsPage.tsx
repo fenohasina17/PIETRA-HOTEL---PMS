@@ -24,6 +24,7 @@ export function ReservationsPage() {
   const [clientNom, setClientNom] = useState('')
   const [clientTelephone, setClientTelephone] = useState('')
   const [nbAdultes, setNbAdultes] = useState(2)
+  const [notes, setNotes] = useState('')
 
   const runAction = async (fn: () => Promise<unknown>) => {
     setError(null)
@@ -46,10 +47,12 @@ export function ReservationsPage() {
         client_nom: clientNom,
         client_telephone: clientTelephone,
         nb_adultes: nbAdultes,
+        notes,
       })
       setClientNom('')
       setClientTelephone('')
       setDateDepart('')
+      setNotes('')
     })
   }
 
@@ -125,6 +128,15 @@ export function ReservationsPage() {
           className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
           value={nbAdultes}
           onChange={(e) => setNbAdultes(Number(e.target.value))}
+        />
+
+        <label className="block text-xs text-slate-500">Note</label>
+        <textarea
+          className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
+          rows={2}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          placeholder="Demande spéciale, préférence..."
         />
 
         <button

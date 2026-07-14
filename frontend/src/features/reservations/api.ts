@@ -95,6 +95,24 @@ export function useRescheduleSejourDates() {
   })
 }
 
+export function useUpdateReservationNotes() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ reservationId, notes }: { reservationId: number; notes: string }) =>
+      apiPost<Reservation>(`/reservations/reservations/${reservationId}/notes/`, { notes }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['reservations'] }),
+  })
+}
+
+export function useUpdateSejourNotes() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ sejourId, notes }: { sejourId: number; notes: string }) =>
+      apiPost<Sejour>(`/reservations/sejours/${sejourId}/notes/`, { notes }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['sejours'] }),
+  })
+}
+
 function invalidateStayQueries(queryClient: ReturnType<typeof useQueryClient>) {
   queryClient.invalidateQueries({ queryKey: ['rooms'] })
   queryClient.invalidateQueries({ queryKey: ['reservations'] })

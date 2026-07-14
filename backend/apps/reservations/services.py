@@ -265,6 +265,18 @@ def reassign_sejour_room(sejour, new_room, user):
     return sejour
 
 
+def update_reservation_notes(reservation, *, notes):
+    reservation.notes = notes
+    reservation.save(update_fields=['notes'])
+    return reservation
+
+
+def update_sejour_notes(sejour, *, notes):
+    sejour.notes = notes
+    sejour.save(update_fields=['notes'])
+    return sejour
+
+
 def add_folio_line(folio, *, type, libelle, montant_unitaire, quantite=1, user=None):
     if folio.statut != Folio.Statut.OUVERT:
         raise ReservationError('Ce folio est clôturé, impossible d\'ajouter une ligne.')
