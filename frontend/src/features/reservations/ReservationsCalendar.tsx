@@ -8,7 +8,7 @@ import {
   useSensors,
 } from '@dnd-kit/core'
 import type { DragEndEvent, DragStartEvent } from '@dnd-kit/core'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ApiError } from '../../api/client'
 import type { Reservation, Sejour } from '../../api/types'
 import { useHotel } from '../../app/HotelContext'
@@ -20,6 +20,8 @@ import {
   useRescheduleReservation,
   useRescheduleSejourDates,
   useSejoursWindow,
+  useUpdateReservationNotes,
+  useUpdateSejourNotes,
 } from './api'
 import { addDays, buildDateColumns, computeBarPosition } from './calendarUtils'
 import { RESERVATION_STATUT_COLOR, SEJOUR_STATUT_COLOR } from './reservationVisuals'
@@ -90,11 +92,18 @@ export function ReservationsCalendar() {
   const rescheduleSejourDates = useRescheduleSejourDates()
   const reassignSejourRoom = useReassignSejourRoom()
   const cancelReservation = useCancelReservation()
+  const updateReservationNotes = useUpdateReservationNotes()
+  const updateSejourNotes = useUpdateSejourNotes()
 
   const [error, setError] = useState<string | null>(null)
   const [dragged, setDragged] = useState<DraggedBar | null>(null)
   const [selected, setSelected] = useState<DraggedBar | null>(null)
   const [newDepartDate, setNewDepartDate] = useState('')
+  const [noteDraft, setNoteDraft] = useState('')
+
+  useEffect(() => {
+    setNoteDraft(selected ? selected.data.notes : '')
+  }, [selected])
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }))
 
@@ -173,6 +182,17 @@ export function ReservationsCalendar() {
     void runAction(async () => {
       await cancelReservation.mutateAsync(selected.data.id)
       setSelected(null)
+    })
+  }
+
+  const handleSaveNotes = () => {
+    if (!selected) return
+    void runAction(async () => {
+      if (selected.kind === 'reservation') {
+        await updateReservationNotes.mutateAsync({ reservationId: selected.data.id, notes: noteDraft })
+      } else {
+        await updateSejourNotes.mutateAsync({ sejourId: selected.data.id, notes: noteDraft })
+      }
     })
   }
 
@@ -327,6 +347,20 @@ export function ReservationsCalendar() {
                   Annuler la réservation
                 </button>
               )}
+              <label className="block text-xs text-slate-500">Note</label>
+              <textarea
+                className="w-full rounded border border-slate-300 px-2 py-1.5 text-xs"
+                rows={2}
+                value={noteDraft}
+                onChange={(e) => setNoteDraft(e.target.value)}
+              />
+              <button
+                onClick={handleSaveNotes}
+                disabled={updateReservationNotes.isPending}
+                className="rounded bg-slate-700 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
+              >
+                Enregistrer la note
+              </button>
             </div>
           )}
 
@@ -354,6 +388,20 @@ export function ReservationsCalendar() {
                   </button>
                 </div>
               )}
+              <label className="block text-xs text-slate-500">Note</label>
+              <textarea
+                className="w-full rounded border border-slate-300 px-2 py-1.5 text-xs"
+                rows={2}
+                value={noteDraft}
+                onChange={(e) => setNoteDraft(e.target.value)}
+              />
+              <button
+                onClick={handleSaveNotes}
+                disabled={updateSejourNotes.isPending}
+                className="rounded bg-slate-700 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
+              >
+                Enregistrer la note
+              </button>
             </div>
           )}
         </div>

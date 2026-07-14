@@ -20,6 +20,8 @@ from apps.reservations.services import (
     reassign_sejour_room,
     reschedule_reservation,
     reschedule_sejour_dates,
+    update_reservation_notes,
+    update_sejour_notes,
 )
 from apps.rooms.models import Room, RoomType
 from apps.rooms.services import RoomTransitionError, create_saison, set_tarif_saisonnier
@@ -681,3 +683,70 @@ def test_session_caisse_list_allowed_for_admin(hotel, admin_user):
     client.force_authenticate(user=admin_user)
     response = client.get(f'/api/reservations/sessions-caisse/?hotel={hotel.id}')
     assert response.status_code == 200
+
+
+def test_update_reservation_notes(hotel, room_type):
+    reservation = create_reservation(
+        hotel=hotel, room_type=room_type, date_arrivee=TODAY, date_depart=TODAY + timedelta(days=1),
+        client_nom='Rakoto',
+    )
+    update_reservation_notes(reservation, notes='Lit bébé demandé')
+    reservation.refresh_from_db()
+    assert reservation.notes == 'Lit bébé demandé'
+
+
+def test_update_sejour_notes(room, reception_user):
+    sejour = check_in_walkin(
+        hotel=room.hotel, room=room, client_nom='Client', date_depart_prevue=TODAY + timedelta(days=1),
+        user=reception_user,
+    )
+    update_sejour_notes(sejour, notes='Allergique aux arachides')
+    sejour.refresh_from_db()
+    assert sejour.notes == 'Allergique aux arachides'
+
+
+def test_reservation_notes_action_via_api(hotel, room_type, reception_user):
+    reservation = create_reservation(
+        hotel=hotel, room_type=room_type, date_arrivee=TODAY, date_depart=TODAY + timedelta(days=1),
+        client_nom='Rakoto',
+    )
+    client = APIClient()
+    client.force_authenticate(user=reception_user)
+
+    response = client.post(
+        f'/api/reservations/reservations/{reservation.id}/notes/', {'notes': 'Étage élevé'}, format='json',
+    )
+
+    assert response.status_code == 200
+    assert response.data['notes'] == 'Étage élevé'
+
+
+def test_sejour_notes_action_via_api(room, reception_user):
+    sejour = check_in_walkin(
+        hotel=room.hotel, room=room, client_nom='Client', date_depart_prevue=TODAY + timedelta(days=1),
+        user=reception_user,
+    )
+    client = APIClient()
+    client.force_authenticate(user=reception_user)
+
+    response = client.post(
+        f'/api/reservations/sejours/{sejour.id}/notes/', {'notes': 'Réveil 6h'}, format='json',
+    )
+
+    assert response.status_code == 200
+    assert response.data['notes'] == 'Réveil 6h'
+
+
+def test_reservation_notes_action_refused_for_gouvernante(hotel, room_type, gouvernante_user):
+    reservation = create_reservation(
+        hotel=hotel, room_type=room_type, date_arrivee=TODAY, date_depart=TODAY + timedelta(days=1),
+        client_nom='Rakoto',
+    )
+    client = APIClient()
+    client.force_authenticate(user=gouvernante_user)
+
+    response = client.post(
+        f'/api/reservations/reservations/{reservation.id}/notes/', {'notes': 'Test'}, format='json',
+    )
+
+    assert response.status_code == 403
