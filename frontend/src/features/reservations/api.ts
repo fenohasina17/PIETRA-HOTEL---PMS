@@ -24,6 +24,7 @@ export interface NewReservationInput {
   client_telephone?: string
   client_email?: string
   notes?: string
+  client?: number | null
 }
 
 export function useCreateReservation() {
@@ -109,6 +110,24 @@ export function useUpdateSejourNotes() {
   return useMutation({
     mutationFn: ({ sejourId, notes }: { sejourId: number; notes: string }) =>
       apiPost<Sejour>(`/reservations/sejours/${sejourId}/notes/`, { notes }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['sejours'] }),
+  })
+}
+
+export function useUpdateReservationClient() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ reservationId, client }: { reservationId: number; client: number | null }) =>
+      apiPost<Reservation>(`/reservations/reservations/${reservationId}/link-client/`, { client }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['reservations'] }),
+  })
+}
+
+export function useUpdateSejourClient() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ sejourId, client }: { sejourId: number; client: number | null }) =>
+      apiPost<Sejour>(`/reservations/sejours/${sejourId}/link-client/`, { client }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['sejours'] }),
   })
 }

@@ -5,6 +5,7 @@ import pytest
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.clients.models import Client
 from apps.core.models import Hotel
 from apps.reservations.models import Folio, LigneFolio, Reservation, Sejour
 from apps.reservations.services import (
@@ -16,11 +17,14 @@ from apps.reservations.services import (
     check_in_walkin,
     check_out_sejour,
     create_reservation,
+    open_folio_comptant,
     open_session,
     reassign_sejour_room,
     reschedule_reservation,
     reschedule_sejour_dates,
+    update_reservation_client,
     update_reservation_notes,
+    update_sejour_client,
     update_sejour_notes,
 )
 from apps.rooms.models import Room, RoomType
@@ -750,3 +754,162 @@ def test_reservation_notes_action_refused_for_gouvernante(hotel, room_type, gouv
     )
 
     assert response.status_code == 403
+
+
+def test_create_reservation_links_client(hotel, room_type):
+    profil = Client.objects.create(hotel=hotel, nom='Rakoto', vip=True)
+    reservation = create_reservation(
+        hotel=hotel, room_type=room_type, date_arrivee=TODAY, date_depart=TODAY + timedelta(days=1),
+        client_nom='Rakoto', client=profil,
+    )
+    assert reservation.client_id == profil.id
+
+
+def test_create_reservation_refuses_client_from_other_hotel(hotel, room_type):
+    autre_hotel = Hotel.objects.create(code=Hotel.Code.MAJUNGA, nom='Majunga', ville='Majunga')
+    profil = Client.objects.create(hotel=autre_hotel, nom='Rakoto')
+    with pytest.raises(ReservationError):
+        create_reservation(
+            hotel=hotel, room_type=room_type, date_arrivee=TODAY, date_depart=TODAY + timedelta(days=1),
+            client_nom='Rakoto', client=profil,
+        )
+
+
+def test_check_in_walkin_links_client(room, reception_user):
+    profil = Client.objects.create(hotel=room.hotel, nom='Rakoto')
+    sejour = check_in_walkin(
+        hotel=room.hotel, room=room, client_nom='Rakoto', date_depart_prevue=TODAY + timedelta(days=1),
+        user=reception_user, client=profil,
+    )
+    assert sejour.client_id == profil.id
+    assert sejour.folio.client_id == profil.id
+
+
+def test_check_in_reservation_carries_over_linked_client(hotel, room_type, room, reception_user):
+    profil = Client.objects.create(hotel=hotel, nom='Rakoto')
+    reservation = create_reservation(
+        hotel=hotel, room_type=room_type, date_arrivee=TODAY, date_depart=TODAY + timedelta(days=1),
+        client_nom='Rakoto', client=profil,
+    )
+    sejour = check_in_reservation(reservation, room, reception_user)
+    assert sejour.client_id == profil.id
+
+
+def test_open_folio_comptant_links_client(hotel):
+    profil = Client.objects.create(hotel=hotel, nom='Client de passage')
+    folio = open_folio_comptant(hotel=hotel, client_nom='Client de passage', client=profil)
+    assert folio.client_id == profil.id
+
+
+def test_open_folio_comptant_refuses_client_from_other_hotel(hotel):
+    autre_hotel = Hotel.objects.create(code=Hotel.Code.MAJUNGA, nom='Majunga', ville='Majunga')
+    profil = Client.objects.create(hotel=autre_hotel, nom='Rakoto')
+    with pytest.raises(ReservationError):
+        open_folio_comptant(hotel=hotel, client_nom='Rakoto', client=profil)
+
+
+def test_update_reservation_client_links_and_unlinks(hotel, room_type):
+    reservation = create_reservation(
+        hotel=hotel, room_type=room_type, date_arrivee=TODAY, date_depart=TODAY + timedelta(days=1),
+        client_nom='Rakoto',
+    )
+    profil = Client.objects.create(hotel=hotel, nom='Rakoto')
+
+    update_reservation_client(reservation, client=profil)
+    reservation.refresh_from_db()
+    assert reservation.client_id == profil.id
+
+    update_reservation_client(reservation, client=None)
+    reservation.refresh_from_db()
+    assert reservation.client_id is None
+
+
+def test_update_reservation_client_refuses_other_hotel_client(hotel, room_type):
+    reservation = create_reservation(
+        hotel=hotel, room_type=room_type, date_arrivee=TODAY, date_depart=TODAY + timedelta(days=1),
+        client_nom='Rakoto',
+    )
+    autre_hotel = Hotel.objects.create(code=Hotel.Code.MAJUNGA, nom='Majunga', ville='Majunga')
+    profil = Client.objects.create(hotel=autre_hotel, nom='Rakoto')
+    with pytest.raises(ReservationError):
+        update_reservation_client(reservation, client=profil)
+
+
+def test_update_sejour_client(room, reception_user):
+    sejour = check_in_walkin(
+        hotel=room.hotel, room=room, client_nom='Client', date_depart_prevue=TODAY + timedelta(days=1),
+        user=reception_user,
+    )
+    profil = Client.objects.create(hotel=room.hotel, nom='Client')
+    update_sejour_client(sejour, client=profil)
+    sejour.refresh_from_db()
+    assert sejour.client_id == profil.id
+
+
+def test_reservation_link_client_action_via_api(hotel, room_type, reception_user):
+    reservation = create_reservation(
+        hotel=hotel, room_type=room_type, date_arrivee=TODAY, date_depart=TODAY + timedelta(days=1),
+        client_nom='Rakoto',
+    )
+    profil = Client.objects.create(hotel=hotel, nom='Rakoto', vip=True)
+    client = APIClient()
+    client.force_authenticate(user=reception_user)
+
+    response = client.post(
+        f'/api/reservations/reservations/{reservation.id}/link-client/',
+        {'client': profil.id}, format='json',
+    )
+
+    assert response.status_code == 200
+    assert response.data['client'] == profil.id
+    assert response.data['client_vip'] is True
+
+
+def test_sejour_link_client_action_via_api(room, reception_user):
+    sejour = check_in_walkin(
+        hotel=room.hotel, room=room, client_nom='Client', date_depart_prevue=TODAY + timedelta(days=1),
+        user=reception_user,
+    )
+    profil = Client.objects.create(hotel=room.hotel, nom='Client')
+    client = APIClient()
+    client.force_authenticate(user=reception_user)
+
+    response = client.post(
+        f'/api/reservations/sejours/{sejour.id}/link-client/', {'client': profil.id}, format='json',
+    )
+
+    assert response.status_code == 200
+    assert response.data['client'] == profil.id
+
+
+def test_reservation_link_client_action_refused_for_gouvernante(hotel, room_type, gouvernante_user):
+    reservation = create_reservation(
+        hotel=hotel, room_type=room_type, date_arrivee=TODAY, date_depart=TODAY + timedelta(days=1),
+        client_nom='Rakoto',
+    )
+    client = APIClient()
+    client.force_authenticate(user=gouvernante_user)
+
+    response = client.post(
+        f'/api/reservations/reservations/{reservation.id}/link-client/', {'client': None}, format='json',
+    )
+
+    assert response.status_code == 403
+
+
+def test_create_reservation_action_via_api_with_client(hotel, room_type, reception_user):
+    profil = Client.objects.create(hotel=hotel, nom='Rakoto')
+    client = APIClient()
+    client.force_authenticate(user=reception_user)
+
+    response = client.post(
+        '/api/reservations/reservations/',
+        {
+            'hotel': hotel.id, 'room_type': room_type.id, 'date_arrivee': str(TODAY),
+            'date_depart': str(TODAY + timedelta(days=1)), 'client_nom': 'Rakoto', 'client': profil.id,
+        },
+        format='json',
+    )
+
+    assert response.status_code == 201
+    assert response.data['client'] == profil.id

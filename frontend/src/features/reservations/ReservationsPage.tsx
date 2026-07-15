@@ -4,6 +4,7 @@ import { ApiError } from '../../api/client'
 import { useHotel } from '../../app/HotelContext'
 import { Card } from '../../components/Card'
 import { PageHeader } from '../../components/PageHeader'
+import { useClients } from '../clients/api'
 import { useRoomTypes } from '../rooms/api'
 import { useCreateReservation } from './api'
 import { ReservationsCalendar } from './ReservationsCalendar'
@@ -23,8 +24,15 @@ export function ReservationsPage() {
   const [dateDepart, setDateDepart] = useState('')
   const [clientNom, setClientNom] = useState('')
   const [clientTelephone, setClientTelephone] = useState('')
+  const [clientEmail, setClientEmail] = useState('')
   const [nbAdultes, setNbAdultes] = useState(2)
   const [notes, setNotes] = useState('')
+
+  const [clientSearch, setClientSearch] = useState('')
+  const [selectedClientId, setSelectedClientId] = useState<number | null>(null)
+  const { data: clientResults = [] } = useClients(
+    clientSearch.length >= 2 ? currentHotelId : null, clientSearch,
+  )
 
   const runAction = async (fn: () => Promise<unknown>) => {
     setError(null)
@@ -46,13 +54,18 @@ export function ReservationsPage() {
         date_depart: dateDepart,
         client_nom: clientNom,
         client_telephone: clientTelephone,
+        client_email: clientEmail,
         nb_adultes: nbAdultes,
         notes,
+        client: selectedClientId,
       })
       setClientNom('')
       setClientTelephone('')
+      setClientEmail('')
       setDateDepart('')
       setNotes('')
+      setClientSearch('')
+      setSelectedClientId(null)
     })
   }
 
@@ -68,6 +81,38 @@ export function ReservationsPage() {
         <form onSubmit={(event) => void handleSubmit(event)} className="h-fit">
         <Card title="Nouvelle réservation" className="space-y-3">
 
+        <label className="block text-xs text-slate-500">Client existant</label>
+        <input
+          className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
+          value={clientSearch}
+          onChange={(e) => {
+            setClientSearch(e.target.value)
+            setSelectedClientId(null)
+          }}
+          placeholder="Rechercher par nom, téléphone, email…"
+        />
+        {clientSearch.length >= 2 && clientResults.length > 0 && !selectedClientId && (
+          <ul className="max-h-32 overflow-y-auto rounded border border-slate-200 text-xs">
+            {clientResults.map((c) => (
+              <li key={c.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedClientId(c.id)
+                    setClientSearch(c.nom)
+                    setClientNom(c.nom)
+                    setClientTelephone(c.telephone)
+                    setClientEmail(c.email)
+                  }}
+                  className="block w-full px-2 py-1 text-left hover:bg-slate-50"
+                >
+                  {c.nom} {c.vip && '⭐'} {c.telephone && `· ${c.telephone}`}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
         <label className="block text-xs text-slate-500">Client</label>
         <input
           className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
@@ -81,6 +126,13 @@ export function ReservationsPage() {
           className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
           value={clientTelephone}
           onChange={(e) => setClientTelephone(e.target.value)}
+        />
+
+        <label className="block text-xs text-slate-500">Email</label>
+        <input
+          className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
+          value={clientEmail}
+          onChange={(e) => setClientEmail(e.target.value)}
         />
 
         <label className="block text-xs text-slate-500">Type de chambre</label>
