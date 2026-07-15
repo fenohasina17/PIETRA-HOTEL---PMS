@@ -1,30 +1,48 @@
 from rest_framework import serializers
 
+from apps.clients.models import Client
+
 from .models import Folio, LigneFolio, Paiement, Reservation, Sejour, SessionCaisse
 
 
 class ReservationSerializer(serializers.ModelSerializer):
     nb_nuits = serializers.IntegerField(read_only=True)
+    client = serializers.PrimaryKeyRelatedField(
+        queryset=Client.objects.all(), required=False, allow_null=True,
+    )
+    client_vip = serializers.SerializerMethodField()
 
     class Meta:
         model = Reservation
         fields = [
             'id', 'hotel', 'room_type', 'room', 'date_arrivee', 'date_depart', 'nb_adultes',
-            'nb_enfants', 'statut', 'client_nom', 'client_telephone', 'client_email', 'source',
-            'prix_nuit_applique', 'notes', 'nb_nuits', 'created_at',
+            'nb_enfants', 'statut', 'client_nom', 'client_telephone', 'client_email', 'client',
+            'client_vip', 'source', 'prix_nuit_applique', 'notes', 'nb_nuits', 'created_at',
         ]
         # statut ne change que via les actions cancel/check-in ; le prix est figé à la création.
         read_only_fields = ['statut', 'prix_nuit_applique', 'created_at']
 
+    def get_client_vip(self, obj):
+        return obj.client.vip if obj.client_id else None
+
 
 class SejourSerializer(serializers.ModelSerializer):
+    client = serializers.PrimaryKeyRelatedField(
+        queryset=Client.objects.all(), required=False, allow_null=True,
+    )
+    client_vip = serializers.SerializerMethodField()
+
     class Meta:
         model = Sejour
         fields = [
             'id', 'hotel', 'reservation', 'room', 'date_arrivee_reelle', 'date_depart_prevue',
-            'date_depart_reelle', 'nb_adultes', 'nb_enfants', 'client_nom', 'statut', 'notes',
+            'date_depart_reelle', 'nb_adultes', 'nb_enfants', 'client_nom', 'client', 'client_vip',
+            'statut', 'notes',
         ]
         read_only_fields = ['statut', 'date_arrivee_reelle', 'date_depart_reelle']
+
+    def get_client_vip(self, obj):
+        return obj.client.vip if obj.client_id else None
 
 
 class LigneFolioSerializer(serializers.ModelSerializer):
@@ -72,11 +90,14 @@ class FolioSerializer(serializers.ModelSerializer):
     total_lignes = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
     total_paiements = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
     solde = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    client = serializers.PrimaryKeyRelatedField(
+        queryset=Client.objects.all(), required=False, allow_null=True,
+    )
 
     class Meta:
         model = Folio
         fields = [
-            'id', 'sejour', 'client_nom', 'hotel', 'statut', 'ouvert_at', 'cloture_at',
+            'id', 'sejour', 'client_nom', 'client', 'hotel', 'statut', 'ouvert_at', 'cloture_at',
             'lignes', 'paiements', 'total_lignes', 'total_paiements', 'solde',
         ]
         read_only_fields = ['statut', 'ouvert_at', 'cloture_at']

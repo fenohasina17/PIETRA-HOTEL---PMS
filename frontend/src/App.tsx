@@ -7,6 +7,7 @@ import { ActivitesPage } from './features/activites/ActivitesPage'
 import { LoginPage } from './features/auth/LoginPage'
 import { BoutiquePage } from './features/boutique/BoutiquePage'
 import { CaissePage } from './features/caisse/CaissePage'
+import { ClientsPage } from './features/clients/ClientsPage'
 import { DashboardPage } from './features/dashboard/DashboardPage'
 import { HousekeepingList } from './features/housekeeping/HousekeepingList'
 import { MaintenanceList } from './features/maintenance/MaintenanceList'
@@ -28,6 +29,7 @@ function App() {
                 <Route index element={<Navigate to="/rooms" replace />} />
                 <Route path="/rooms" element={<RoomBoard />} />
                 <Route path="/reservations" element={<ReservationsPage />} />
+                <Route path="/clients" element={<ClientsPage />} />
                 <Route path="/caisse" element={<CaissePage />} />
                 <Route path="/boutique" element={<BoutiquePage />} />
                 <Route path="/activites" element={<ActivitesPage />} />

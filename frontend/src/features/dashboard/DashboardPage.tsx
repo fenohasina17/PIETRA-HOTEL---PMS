@@ -1,4 +1,4 @@
-import { BedDouble, DoorOpen, LogIn, Wallet } from 'lucide-react'
+import { BedDouble, DoorOpen, LogIn, Star, Wallet } from 'lucide-react'
 import { useState } from 'react'
 import { Card } from '../../components/Card'
 import { PageHeader } from '../../components/PageHeader'
@@ -53,7 +53,7 @@ export function DashboardPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <StatCard
           label="Taux d'occupation moyen"
           value={`${(tauxMoyen * 100).toFixed(0)}%`}
@@ -77,6 +77,12 @@ export function DashboardPage() {
           value={String(arriveesDeparts?.departs.length ?? 0)}
           icon={DoorOpen}
           accent="purple"
+        />
+        <StatCard
+          label="Clients VIP en séjour"
+          value={String(arriveesDeparts?.vip_en_cours ?? 0)}
+          icon={Star}
+          accent="rose"
         />
       </div>
 

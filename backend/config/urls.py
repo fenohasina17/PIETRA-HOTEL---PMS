@@ -16,6 +16,7 @@ urlpatterns = [
     path('api/rooms/', include('apps.rooms.urls')),
     path('api/housekeeping/', include('apps.housekeeping.urls')),
     path('api/maintenance/', include('apps.maintenance.urls')),
+    path('api/clients/', include('apps.clients.urls')),
     path('api/reservations/', include('apps.reservations.urls')),
     path('api/boutique/', include('apps.boutique.urls')),
     path('api/activites/', include('apps.activites.urls')),

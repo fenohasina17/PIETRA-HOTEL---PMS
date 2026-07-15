@@ -45,6 +45,9 @@ class Reservation(TimeStampedModel):
     source = models.CharField(max_length=20, choices=Source.choices, default=Source.DIRECT)
     prix_nuit_applique = models.DecimalField(max_digits=10, decimal_places=2)
     notes = models.TextField(blank=True)
+    client = models.ForeignKey(
+        'clients.Client', on_delete=models.SET_NULL, null=True, blank=True, related_name='reservations',
+    )
 
     objects = HotelScopedQuerySet.as_manager()
 
@@ -90,6 +93,9 @@ class Sejour(models.Model):
     client_nom = models.CharField(max_length=150)
     statut = models.CharField(max_length=20, choices=Statut.choices, default=Statut.EN_COURS)
     notes = models.TextField(blank=True)
+    client = models.ForeignKey(
+        'clients.Client', on_delete=models.SET_NULL, null=True, blank=True, related_name='sejours',
+    )
 
     objects = HotelScopedQuerySet.as_manager()
 
@@ -125,6 +131,9 @@ class Folio(models.Model):
     statut = models.CharField(max_length=20, choices=Statut.choices, default=Statut.OUVERT)
     ouvert_at = models.DateTimeField(auto_now_add=True)
     cloture_at = models.DateTimeField(null=True, blank=True)
+    client = models.ForeignKey(
+        'clients.Client', on_delete=models.SET_NULL, null=True, blank=True, related_name='folios',
+    )
 
     objects = HotelScopedQuerySet.as_manager()
 

@@ -147,6 +147,8 @@ export interface Reservation {
   client_nom: string
   client_telephone: string
   client_email: string
+  client: number | null
+  client_vip: boolean | null
   source: ReservationSource
   prix_nuit_applique: string
   notes: string
@@ -167,6 +169,8 @@ export interface Sejour {
   nb_adultes: number
   nb_enfants: number
   client_nom: string
+  client: number | null
+  client_vip: boolean | null
   statut: SejourStatut
   notes: string
 }
@@ -205,6 +209,7 @@ export interface Folio {
   id: number
   sejour: number | null
   client_nom: string
+  client: number | null
   hotel: number
   statut: 'OUVERT' | 'CLOTURE'
   ouvert_at: string
@@ -342,6 +347,7 @@ export type CaParType = Partial<Record<LigneFolioType, string>>
 export interface ArriveesDeparts {
   arrivees: Reservation[]
   departs: Sejour[]
+  vip_en_cours: number
 }
 
 export interface DirectionRow {
@@ -350,6 +356,23 @@ export interface DirectionRow {
   taux_occupation_moyen: number
   ca_total: string
   ca_par_type: CaParType
+}
+
+export interface Client {
+  id: number
+  hotel: number
+  nom: string
+  telephone: string
+  email: string
+  preferences: string
+  vip: boolean
+  notes: string
+  cree_at: string
+}
+
+export interface ClientHistorique {
+  reservations: Reservation[]
+  sejours: Sejour[]
 }
 
 export type AssistanceRequestStatut = 'A_FAIRE' | 'EN_COURS' | 'TERMINEE'

@@ -3,6 +3,7 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from apps.clients.models import Client
 from apps.core.models import Hotel
 from apps.core.permissions import FinancialAccess, ReceptionOperations
 from apps.core.viewsets import HotelFilterMixin, HotelScopedViewSet
@@ -58,6 +59,7 @@ class ReservationViewSet(HotelFilterMixin, HotelScopedViewSet):
                 client_email=data.get('client_email', ''),
                 source=data.get('source') or Reservation.Source.DIRECT,
                 notes=data.get('notes', ''),
+                client=data.get('client'),
             )
         except ReservationError as exc:
             return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
@@ -116,6 +118,21 @@ class ReservationViewSet(HotelFilterMixin, HotelScopedViewSet):
         services.update_reservation_notes(reservation, notes=request.data.get('notes', ''))
         return Response(self.get_serializer(reservation).data)
 
+    @action(detail=True, methods=['post'], url_path='link-client')
+    def link_client(self, request, pk=None):
+        reservation = self.get_object()
+        client_id = request.data.get('client')
+        client = None
+        if client_id:
+            client = Client.objects.filter(pk=client_id).first()
+            if client is None:
+                return Response({'detail': 'Client introuvable.'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            services.update_reservation_client(reservation, client=client)
+        except ReservationError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(self.get_serializer(reservation).data)
+
 
 class SejourViewSet(HotelFilterMixin, HotelScopedViewSet):
     queryset = Sejour.objects.select_related('hotel', 'room', 'reservation').all()
@@ -145,6 +162,8 @@ class SejourViewSet(HotelFilterMixin, HotelScopedViewSet):
                 {'detail': 'date_depart_prevue (YYYY-MM-DD) est requis.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        client_id = request.data.get('client')
+        client = Client.objects.filter(pk=client_id).first() if client_id else None
         try:
             sejour = services.check_in_walkin(
                 hotel=room.hotel,
@@ -154,6 +173,7 @@ class SejourViewSet(HotelFilterMixin, HotelScopedViewSet):
                 user=request.user,
                 nb_adultes=request.data.get('nb_adultes', 1),
                 nb_enfants=request.data.get('nb_enfants', 0),
+                client=client,
             )
         except (ReservationError, RoomTransitionError) as exc:
             return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
@@ -201,6 +221,21 @@ class SejourViewSet(HotelFilterMixin, HotelScopedViewSet):
         services.update_sejour_notes(sejour, notes=request.data.get('notes', ''))
         return Response(self.get_serializer(sejour).data)
 
+    @action(detail=True, methods=['post'], url_path='link-client')
+    def link_client(self, request, pk=None):
+        sejour = self.get_object()
+        client_id = request.data.get('client')
+        client = None
+        if client_id:
+            client = Client.objects.filter(pk=client_id).first()
+            if client is None:
+                return Response({'detail': 'Client introuvable.'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            services.update_sejour_client(sejour, client=client)
+        except ReservationError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(self.get_serializer(sejour).data)
+
 
 class FolioViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = (
@@ -230,9 +265,15 @@ class FolioViewSet(viewsets.ReadOnlyModelViewSet):
         hotel = Hotel.objects.filter(pk=request.data.get('hotel')).first()
         if hotel is None:
             return Response({'detail': 'hotel est requis.'}, status=status.HTTP_400_BAD_REQUEST)
-        folio = services.open_folio_comptant(
-            hotel=hotel, client_nom=request.data.get('client_nom', ''), user=request.user,
-        )
+        client_id = request.data.get('client')
+        client = Client.objects.filter(pk=client_id).first() if client_id else None
+        try:
+            folio = services.open_folio_comptant(
+                hotel=hotel, client_nom=request.data.get('client_nom', ''), user=request.user,
+                client=client,
+            )
+        except ReservationError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(self.get_serializer(folio).data, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=['post'])
