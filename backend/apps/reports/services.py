@@ -84,6 +84,13 @@ def departs_du_jour(*, hotel, jour):
     return qs
 
 
+def vip_en_cours(*, hotel):
+    qs = Sejour.objects.filter(statut=Sejour.Statut.EN_COURS, client__vip=True)
+    if hotel is not None:
+        qs = qs.filter(hotel=hotel)
+    return qs.count()
+
+
 def occupation_et_ca_par_hotel(*, hotels=None, date_debut, date_fin):
     """Vue direction : une ligne par hôtel plutôt qu'un chiffre unique agrégé — comparer
     Analakely/Ambalakosoa/Majunga entre eux est le point de cette vue, pas de moyenne globale.

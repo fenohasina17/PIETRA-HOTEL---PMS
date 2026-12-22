@@ -80,6 +80,7 @@ class ArriveesDepartsView(APIView):
             'departs': SejourSerializer(
                 services.departs_du_jour(hotel=hotel, jour=jour), many=True,
             ).data,
+            'vip_en_cours': services.vip_en_cours(hotel=hotel),
         })
 
 

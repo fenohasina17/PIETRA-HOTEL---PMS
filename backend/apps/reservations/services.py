@@ -55,12 +55,19 @@ def _room_est_disponible(
     return not conflits_sejours.exists()
 
 
+def _check_client_hotel(client, hotel_id, *, context):
+    if client is not None and client.hotel_id != hotel_id:
+        raise ReservationError(f"Ce profil client n'appartient pas à l'hôtel {context}.")
+
+
 def create_reservation(
     *, hotel, room_type, date_arrivee, date_depart, client_nom, nb_adultes=1, nb_enfants=0,
     room=None, client_telephone='', client_email='', source=Reservation.Source.DIRECT, notes='',
+    client=None,
 ):
     if date_depart <= date_arrivee:
         raise ReservationError('La date de départ doit être postérieure à la date d\'arrivée.')
+    _check_client_hotel(client, hotel.id, context='de la réservation')
 
     return Reservation.objects.create(
         hotel=hotel,
@@ -76,6 +83,7 @@ def create_reservation(
         source=source,
         prix_nuit_applique=room_services.get_prix_nuit(room_type, date_arrivee),
         notes=notes,
+        client=client,
     )
 
 
@@ -92,7 +100,7 @@ def cancel_reservation(reservation, user):
 
 def _start_stay(
     *, hotel, room, user, client_nom, nb_adultes, nb_enfants, date_depart_prevue,
-    reservation=None, prix_nuit_applique=None,
+    reservation=None, prix_nuit_applique=None, client=None,
 ):
     room_services.check_in(room, user)
 
@@ -104,8 +112,9 @@ def _start_stay(
         nb_adultes=nb_adultes,
         nb_enfants=nb_enfants,
         client_nom=client_nom,
+        client=client,
     )
-    folio = Folio.objects.create(sejour=sejour, hotel=hotel)
+    folio = Folio.objects.create(sejour=sejour, hotel=hotel, client=client)
 
     nb_nuits = max((date_depart_prevue - timezone.localdate()).days, 1)
     if prix_nuit_applique:
@@ -139,6 +148,7 @@ def check_in_reservation(reservation, room, user):
         date_depart_prevue=reservation.date_depart,
         reservation=reservation,
         prix_nuit_applique=reservation.prix_nuit_applique,
+        client=reservation.client,
     )
     reservation.statut = Reservation.Statut.ARRIVEE
     reservation.room = room
@@ -148,8 +158,9 @@ def check_in_reservation(reservation, room, user):
 
 @transaction.atomic
 def check_in_walkin(
-    *, hotel, room, client_nom, date_depart_prevue, user, nb_adultes=1, nb_enfants=0,
+    *, hotel, room, client_nom, date_depart_prevue, user, nb_adultes=1, nb_enfants=0, client=None,
 ):
+    _check_client_hotel(client, hotel.id, context='du séjour')
     return _start_stay(
         hotel=hotel,
         room=room,
@@ -160,6 +171,7 @@ def check_in_walkin(
         date_depart_prevue=date_depart_prevue,
         reservation=None,
         prix_nuit_applique=room_services.get_prix_nuit(room.room_type, timezone.localdate()),
+        client=client,
     )
 
 
@@ -277,6 +289,20 @@ def update_sejour_notes(sejour, *, notes):
     return sejour
 
 
+def update_reservation_client(reservation, *, client):
+    _check_client_hotel(client, reservation.hotel_id, context='de la réservation')
+    reservation.client = client
+    reservation.save(update_fields=['client'])
+    return reservation
+
+
+def update_sejour_client(sejour, *, client):
+    _check_client_hotel(client, sejour.hotel_id, context='du séjour')
+    sejour.client = client
+    sejour.save(update_fields=['client'])
+    return sejour
+
+
 def add_folio_line(folio, *, type, libelle, montant_unitaire, quantite=1, user=None):
     if folio.statut != Folio.Statut.OUVERT:
         raise ReservationError('Ce folio est clôturé, impossible d\'ajouter une ligne.')
@@ -324,8 +350,9 @@ def close_session(session, *, fond_cloture_declare):
     return session
 
 
-def open_folio_comptant(*, hotel, client_nom, user=None):
-    return Folio.objects.create(hotel=hotel, sejour=None, client_nom=client_nom)
+def open_folio_comptant(*, hotel, client_nom, user=None, client=None):
+    _check_client_hotel(client, hotel.id, context='de ce folio')
+    return Folio.objects.create(hotel=hotel, sejour=None, client_nom=client_nom, client=client)
 
 
 def cloturer_folio_comptant(folio, user=None):

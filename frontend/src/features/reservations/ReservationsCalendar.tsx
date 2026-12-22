@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react'
 import { ApiError } from '../../api/client'
 import type { Reservation, Sejour } from '../../api/types'
 import { useHotel } from '../../app/HotelContext'
+import { useClients } from '../clients/api'
 import { useRooms } from '../rooms/api'
 import {
   useCancelReservation,
@@ -20,7 +21,9 @@ import {
   useRescheduleReservation,
   useRescheduleSejourDates,
   useSejoursWindow,
+  useUpdateReservationClient,
   useUpdateReservationNotes,
+  useUpdateSejourClient,
   useUpdateSejourNotes,
 } from './api'
 import { addDays, buildDateColumns, computeBarPosition } from './calendarUtils'
@@ -94,15 +97,22 @@ export function ReservationsCalendar() {
   const cancelReservation = useCancelReservation()
   const updateReservationNotes = useUpdateReservationNotes()
   const updateSejourNotes = useUpdateSejourNotes()
+  const updateReservationClient = useUpdateReservationClient()
+  const updateSejourClient = useUpdateSejourClient()
 
   const [error, setError] = useState<string | null>(null)
   const [dragged, setDragged] = useState<DraggedBar | null>(null)
   const [selected, setSelected] = useState<DraggedBar | null>(null)
   const [newDepartDate, setNewDepartDate] = useState('')
   const [noteDraft, setNoteDraft] = useState('')
+  const [clientSearch, setClientSearch] = useState('')
+  const { data: clientResults = [] } = useClients(
+    clientSearch.length >= 2 ? currentHotelId : null, clientSearch,
+  )
 
   useEffect(() => {
     setNoteDraft(selected ? selected.data.notes : '')
+    setClientSearch('')
   }, [selected])
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }))
@@ -193,6 +203,18 @@ export function ReservationsCalendar() {
       } else {
         await updateSejourNotes.mutateAsync({ sejourId: selected.data.id, notes: noteDraft })
       }
+    })
+  }
+
+  const handleLinkClient = (clientId: number | null) => {
+    if (!selected) return
+    void runAction(async () => {
+      if (selected.kind === 'reservation') {
+        await updateReservationClient.mutateAsync({ reservationId: selected.data.id, client: clientId })
+      } else {
+        await updateSejourClient.mutateAsync({ sejourId: selected.data.id, client: clientId })
+      }
+      setClientSearch('')
     })
   }
 
@@ -327,10 +349,46 @@ export function ReservationsCalendar() {
       {selected && (
         <div className="mt-4 rounded-lg border border-slate-200 bg-white p-4">
           <div className="mb-2 flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-slate-800">{selected.data.client_nom}</h3>
+            <h3 className="text-sm font-semibold text-slate-800">
+              {selected.data.client_nom} {selected.data.client_vip && '⭐ VIP'}
+            </h3>
             <button className="text-xs text-slate-400" onClick={() => setSelected(null)}>
               Fermer
             </button>
+          </div>
+
+          <div className="mb-3 space-y-1">
+            <label className="block text-xs text-slate-500">Client lié</label>
+            <div className="flex gap-2">
+              <input
+                className="flex-1 rounded border border-slate-300 px-2 py-1 text-xs"
+                placeholder="Rechercher un client…"
+                value={clientSearch}
+                onChange={(e) => setClientSearch(e.target.value)}
+              />
+              {selected.data.client && (
+                <button
+                  onClick={() => handleLinkClient(null)}
+                  className="rounded bg-slate-100 px-2 py-1 text-xs text-slate-600"
+                >
+                  Délier
+                </button>
+              )}
+            </div>
+            {clientSearch.length >= 2 && clientResults.length > 0 && (
+              <ul className="max-h-24 overflow-y-auto rounded border border-slate-200 text-xs">
+                {clientResults.map((c) => (
+                  <li key={c.id}>
+                    <button
+                      onClick={() => handleLinkClient(c.id)}
+                      className="block w-full px-2 py-1 text-left hover:bg-slate-50"
+                    >
+                      {c.nom} {c.vip && '⭐'}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           {selected.kind === 'reservation' && (

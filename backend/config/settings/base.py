@@ -27,6 +27,7 @@ INSTALLED_APPS = [
     'apps.rooms',
     'apps.housekeeping',
     'apps.maintenance',
+    'apps.clients',
     'apps.reservations',
     'apps.boutique',
     'apps.activites',
